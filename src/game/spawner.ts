@@ -77,7 +77,14 @@ function starArc(lane: Lane, obstacleZ: number): StarSpec[] {
  * always leave a safe way through: at most two lanes ever hold obstacles, so
  * there is always a free lane, and jumpable obstacles can also be hopped over.
  */
-export function generateRow(rng: Rng, difficulty: number, spawnZ: number, rowNumber?: number): RowSpec {
+export function generateRow(
+  rng: Rng,
+  difficulty: number,
+  spawnZ: number,
+  rowNumber?: number,
+  playerLane: Lane = 0,
+): RowSpec {
+  // Every 3rd row: rampBus + bus with stars on roof
   if (rowNumber !== undefined && rowNumber % 3 === 1) {
     const [ramp, bus] = shuffled(rng, LANES) as [Lane, Lane, Lane]
     return {
@@ -85,18 +92,48 @@ export function generateRow(rng: Rng, difficulty: number, spawnZ: number, rowNum
       stars: starLine(ramp, spawnZ + 1, 4).map(s => ({ ...s, y: GAME.roofHeight + s.y })),
     }
   }
+
   const d = Math.min(1, Math.max(0, difficulty))
   const roll = rng()
-  const starRowChance = 0.14
+  const starRowChance = 0.12
+  const powerUpRowChance = 0.06
+  const aggroBusChance = 0.05 + 0.08 * d // More aggressive buses at higher difficulty
   const doubleChance = 0.2 + 0.22 * d
 
-  if (roll < starRowChance) {
+  // Power-up row: shield or magnet in free lane
+  if (roll < powerUpRowChance) {
+    const lane = pick(rng, LANES)
+    const power = rng() < 0.5 ? 'shield' : 'magnet'
+    return {
+      obstacles: [],
+      stars: starLine(lane, spawnZ + 1.1, 3 + Math.floor(rng() * 2)).map(s => ({ ...s, power } as StarSpec & { power: 'shield' | 'magnet' })),
+    }
+  }
+
+  // Aggressive bus: targets player's lane, flashes lights
+  if (roll < powerUpRowChance + aggroBusChance) {
+    const targetLane = playerLane
+    const otherLanes = LANES.filter(l => l !== targetLane)
+    const decoyLane = pick(rng, otherLanes)
+    const decoyKind = rng() < 0.5 ? 'bus' : pick(rng, TALL_KINDS)
+    return {
+      obstacles: [
+        { kind: 'aggroBus', lane: targetLane, z: spawnZ },
+        { kind: decoyKind, lane: decoyLane, z: spawnZ },
+      ],
+      stars: [],
+    }
+  }
+
+  // Star row
+  if (roll < powerUpRowChance + aggroBusChance + starRowChance) {
     const lane = pick(rng, LANES)
     const count = 4 + Math.floor(rng() * 2)
     return { obstacles: [], stars: starLine(lane, spawnZ + 1.1, count) }
   }
 
-  if (roll < starRowChance + doubleChance) {
+  // Double obstacle row
+  if (roll < powerUpRowChance + aggroBusChance + starRowChance + doubleChance) {
     const [blockA, blockB, free] = shuffled(rng, LANES) as [Lane, Lane, Lane]
     const kindA: ObstacleKind =
       rng() < 0.4 ? pick(rng, TALL_KINDS) : pick(rng, JUMPABLE_KINDS)
@@ -118,6 +155,7 @@ export function generateRow(rng: Rng, difficulty: number, spawnZ: number, rowNum
     return { obstacles, stars }
   }
 
+  // Single obstacle
   const lane = pick(rng, LANES)
   if (rng() < 0.6 + 0.05 * d) {
     const kind = pick(rng, JUMPABLE_KINDS)
@@ -125,7 +163,8 @@ export function generateRow(rng: Rng, difficulty: number, spawnZ: number, rowNum
     return { obstacles: [{ kind, lane, z: spawnZ }], stars }
   }
 
-  const kind = rng() < 0.45 ? 'banner' : pick(rng, TALL_KINDS)
+  // Banner or tall obstacle
+  const kind = rng() < 0.4 ? 'banner' : pick(rng, TALL_KINDS)
   const freeLanes = LANES.filter((candidate) => candidate !== lane)
   const stars =
     rng() < 0.55

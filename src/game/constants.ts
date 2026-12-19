@@ -19,10 +19,12 @@ export const GAME = {
   maxStumbles: 3,
   stumbleRecovery: 0.75,
   stumbleRecoveryInterval: 10,
-  heartRecoveryDistance: 120,
+  /** Distance needed to recover one heart (increased to make recovery harder). */
+  heartRecoveryDistance: 220,
   /** Ranger starts further behind the player so it appears smaller (behind player on track). */
   followerStartZ: -5.5,
-  followerStumbleStep: 0.45,
+  /** Ranger gets closer with each stumble - more dramatic approach. */
+  followerStumbleStep: 0.85,
   followerCatchZ: -0.2,
   magnetSeconds: 8,
   roofHeight: 1.48,
@@ -69,6 +71,7 @@ export const OBSTACLE_INFO: Record<ObstacleKind, ObstacleInfo> = {
   banner: { jumpable: false, clearance: Infinity, label: 'barra baja' },
   bus: { jumpable: false, clearance: Infinity, label: 'bus' },
   rampBus: { jumpable: false, clearance: Infinity, label: 'bus con rampa' },
+  aggroBus: { jumpable: false, clearance: Infinity, label: '¡bus loco!' },
   balloon: { jumpable: true, clearance: 0.55, label: 'globo' },
   kiosk: { jumpable: false, clearance: Number.POSITIVE_INFINITY, label: 'kiosco' },
   puddle: { jumpable: true, clearance: 0.26, label: 'charco' },

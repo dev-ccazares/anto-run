@@ -1,6 +1,6 @@
 import { GAME, OBSTACLE_INFO, STAR_COLORS } from './constants'
 import { createRng, randomSeed, type Rng } from './rng'
-import { generateRow } from './spawner'
+import { generateRow, type StarSpec } from './spawner'
 import {
   LANES,
   type Collectible,
@@ -13,6 +13,7 @@ import {
   type Lane,
   type Obstacle,
   type PlayerState,
+  type Power,
   type SoundCue,
 } from './types'
 
@@ -251,15 +252,7 @@ export class RunnerEngine {
 
     while (state.distance >= this.nextSpawnAt) {
       const difficulty = Math.min(1, state.distance / GAME.difficultyDistance)
-      const row = generateRow(this.rng, difficulty, GAME.spawnZ, this.rowNumber)
-      if (this.rowNumber % 4 === 0) {
-        const free = LANES.filter(lane => !row.obstacles.some(o => o.lane === lane))
-        state.collectibles.push({
-          id: this.nextId++, lane: free[Math.floor(this.rng() * free.length)] ?? 0,
-          z: GAME.spawnZ - 3, y: GAME.groundStarHeight, collected: false,
-          power: this.rowNumber % 8 === 0 ? 'shield' : 'magnet',
-        })
-      }
+      const row = generateRow(this.rng, difficulty, GAME.spawnZ, this.rowNumber, state.player.lane)
       this.rowNumber++
       for (const spec of row.obstacles) {
         const info = OBSTACLE_INFO[spec.kind]
@@ -274,13 +267,18 @@ export class RunnerEngine {
         })
       }
       for (const spec of row.stars) {
-        state.collectibles.push({
+        const star: Collectible = {
           id: this.nextId++,
           lane: spec.lane,
           z: spec.z,
           y: spec.y,
           collected: false,
-        })
+        }
+        const specWithPower = spec as StarSpec & { power?: Power }
+        if (specWithPower.power) {
+          star.power = specWithPower.power
+        }
+        state.collectibles.push(star)
       }
       const interval =
         GAME.startInterval + (GAME.minInterval - GAME.startInterval) * difficulty

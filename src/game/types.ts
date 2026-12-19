@@ -3,7 +3,7 @@ export const LANES: readonly Lane[] = [-1, 0, 1]
 
 export type JumpableKind = 'puddle' | 'cone' | 'balloon'
 export type TallKind = 'bench' | 'planter' | 'kiosk'
-export type ObstacleKind = JumpableKind | TallKind | 'banner' | 'bus' | 'rampBus'
+export type ObstacleKind = JumpableKind | TallKind | 'banner' | 'bus' | 'rampBus' | 'aggroBus'
 export type Avatar = 'girl' | 'boy'
 export type Power = 'shield' | 'magnet'
 export type DuckHint = 'prepare' | 'now' | null

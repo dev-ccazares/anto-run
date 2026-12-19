@@ -703,6 +703,77 @@ function drawBus(ctx: CanvasRenderingContext2D, cam: Camera, bus: Obstacle): voi
   }
 }
 
+/** Aggressive bus that targets player lane with flashing lights. */
+function drawAggroBus(ctx: CanvasRenderingContext2D, cam: Camera, bus: Obstacle, clock: number): void {
+  const { lane, z } = bus
+  const h = GAME.roofHeight, length = GAME.busLength
+  const near = Math.max(z, -2.8)
+  if (z + length < near) return
+  type Corner = [x: number, depth: number, height: number]
+  const face = (color: string, corners: Corner[]) => {
+    ctx.beginPath()
+    corners.forEach(([x, depth, height], i) => {
+      const p = project(cam, lane + x, depth, height)
+      if (i === 0) ctx.moveTo(p.x, p.y)
+      else ctx.lineTo(p.x, p.y)
+    })
+    ctx.closePath()
+    ctx.fillStyle = color
+    ctx.fill()
+  }
+  const far = z + length, w = 0.44
+  const side = lane > 0 ? -w : w
+  // Darker, more menacing bus body
+  face('#2a1a2e', [[side,near,0.15],[side,far,0.15],[side,far,h],[side,near,h]])
+  face('#1a0f1e', [[-w,near,0.15],[-w,far,0.15],[-w,far,h],[-w,near,h]])
+  // Windows - fewer, more ominous
+  for (let d = z + 0.3; d + 0.6 < far; d += 1.2) {
+    if (d < near) continue
+    face('#0a050a', [[side,d,0.72],[side,d+0.6,0.72],[side,d+0.6,1.25],[side,d,1.25]])
+  }
+  face('#151018', [[-w,near,h],[w,near,h],[w,far,h],[-w,far,h]])
+  // Front details at nearest point
+  if (near === z) {
+    const p = project(cam, lane, z), k = p.k
+    const rect = (x: number, y: number, width: number, height: number, color: string) => {
+      roundedPath(ctx, p.x+x*k, p.y-y*k, width*k, height*k, k*0.05)
+      ctx.fillStyle = color
+      ctx.fill()
+    }
+    rect(-0.38,0.28,0.16,0.28,'#1a0f1e')
+    rect(0.22,0.28,0.16,0.28,'#1a0f1e')
+    rect(-w,h,2*w,h-0.12,'#1a0f1e')
+    rect(-0.37,1.28,0.74,0.55,'#0a050a')
+    // Flashing lights on top - red/blue police style
+    const flashCycle = Math.floor(clock * 4) % 2
+    const leftLightOn = flashCycle === 0
+    const rightLightOn = flashCycle === 1
+    // Left light (red)
+    ctx.fillStyle = leftLightOn ? '#ff2244' : '#4a1018'
+    rect(-0.35, 1.55, 0.14, 0.14, leftLightOn ? '#ff2244' : '#4a1018')
+    // Right light (blue)
+    ctx.fillStyle = rightLightOn ? '#2244ff' : '#10184a'
+    rect(0.21, 1.55, 0.14, 0.14, rightLightOn ? '#2244ff' : '#10184a')
+    // Light glow effect when on
+    if (leftLightOn) {
+      const glow = ctx.createRadialGradient(p.x - 0.28*k, p.y - 1.48*k, 0, p.x - 0.28*k, p.y - 1.48*k, 0.5*k)
+      glow.addColorStop(0, 'rgba(255,34,68,0.6)')
+      glow.addColorStop(1, 'rgba(255,34,68,0)')
+      ctx.fillStyle = glow
+      circlePath(ctx, p.x - 0.28*k, p.y - 1.48*k, 0.5*k)
+      ctx.fill()
+    }
+    if (rightLightOn) {
+      const glow = ctx.createRadialGradient(p.x + 0.28*k, p.y - 1.48*k, 0, p.x + 0.28*k, p.y - 1.48*k, 0.5*k)
+      glow.addColorStop(0, 'rgba(34,68,255,0.6)')
+      glow.addColorStop(1, 'rgba(34,68,255,0)')
+      ctx.fillStyle = glow
+      circlePath(ctx, p.x + 0.28*k, p.y - 1.48*k, 0.5*k)
+      ctx.fill()
+    }
+  }
+}
+
 function drawObstacle(
   ctx: CanvasRenderingContext2D,
   cam: Camera,
@@ -711,6 +782,10 @@ function drawObstacle(
 ): void {
   if (obstacle.kind === 'bus' || obstacle.kind === 'rampBus') {
     drawBus(ctx, cam, obstacle)
+    return
+  }
+  if (obstacle.kind === 'aggroBus') {
+    drawAggroBus(ctx, cam, obstacle, clock)
     return
   }
   const p = project(cam, obstacle.lane, obstacle.z)
@@ -983,41 +1058,154 @@ function drawBalloon(ctx: CanvasRenderingContext2D, x: number, y: number, k: num
 function drawKiosk(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, colors: SceneryPalette): void {
   const w = 1.0 * k
   const h = 1.7 * k
-  // Base.
+  const baseY = y - 0.2 * k
+  const roofY = y - h
+
+  // Base platform with tile pattern.
   ctx.fillStyle = colors.side
-  roundedPath(ctx, x - w / 2, y - 0.2 * k, w, 0.22 * k, 0.05 * k)
-  ctx.fill()
-  // Walls.
-  const wallGrad = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
-  wallGrad.addColorStop(0, colors.roof)
-  wallGrad.addColorStop(1, colors.side)
-  ctx.fillStyle = wallGrad
-  roundedPath(ctx, x - w / 2, y - h, w, h - 0.2 * k, 0.07 * k)
-  ctx.fill()
-  // Window.
-  ctx.fillStyle = '#fff8e7'
-  roundedPath(ctx, x - w * 0.35, y - h + 0.2 * k, w * 0.7, h * 0.45, 0.04 * k)
+  roundedPath(ctx, x - w / 2, baseY, w, 0.22 * k, 0.05 * k)
   ctx.fill()
   ctx.strokeStyle = colors.shade
-  ctx.lineWidth = Math.max(1, 0.022 * k)
+  ctx.lineWidth = Math.max(1, 0.018 * k)
   ctx.stroke()
-  // Roof.
-  ctx.fillStyle = colors.accent
+
+  // Tile lines on base.
+  ctx.strokeStyle = colors.shade
+  ctx.lineWidth = Math.max(1, 0.012 * k)
+  for (let i = -2; i <= 2; i++) {
+    const tx = x + i * 0.18 * k
+    ctx.beginPath()
+    ctx.moveTo(tx, baseY)
+    ctx.lineTo(tx, baseY + 0.22 * k)
+    ctx.stroke()
+  }
+
+  // Walls with wood texture.
+  const wallGrad = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
+  wallGrad.addColorStop(0, '#d4a574')
+  wallGrad.addColorStop(0.5, '#c99668')
+  wallGrad.addColorStop(1, '#d4a574')
+  ctx.fillStyle = wallGrad
+  roundedPath(ctx, x - w / 2, roofY, w, h - 0.2 * k, 0.07 * k)
+  ctx.fill()
+
+  // Wood plank lines.
+  ctx.strokeStyle = 'rgba(160, 120, 80, 0.4)'
+  ctx.lineWidth = Math.max(1, 0.01 * k)
+  for (let i = 1; i < 8; i++) {
+    const py = roofY + i * (h - 0.2 * k) / 8
+    ctx.beginPath()
+    ctx.moveTo(x - w * 0.48, py)
+    ctx.lineTo(x + w * 0.48, py)
+    ctx.stroke()
+  }
+
+  // Vertical beams.
+  ctx.fillStyle = '#a67c52'
+  for (const side of [-1, 1] as const) {
+    const bx = x + side * w * 0.45
+    roundedPath(ctx, bx - 0.03 * k, roofY, 0.06 * k, h - 0.2 * k, 0.02 * k)
+    ctx.fill()
+  }
+
+  // Window with frame.
+  const winW = w * 0.65
+  const winH = h * 0.42
+  const winX = x - winW / 2
+  const winY = roofY + 0.18 * k
+  // Window frame.
+  ctx.fillStyle = '#8b6d45'
+  roundedPath(ctx, winX - 0.03 * k, winY - 0.03 * k, winW + 0.06 * k, winH + 0.06 * k, 0.05 * k)
+  ctx.fill()
+  // Window glass.
+  const glassGrad = ctx.createLinearGradient(0, winY, 0, winY + winH)
+  glassGrad.addColorStop(0, 'rgba(200, 230, 255, 0.9)')
+  glassGrad.addColorStop(0.5, 'rgba(180, 220, 255, 0.7)')
+  glassGrad.addColorStop(1, 'rgba(160, 210, 255, 0.8)')
+  ctx.fillStyle = glassGrad
+  roundedPath(ctx, winX, winY, winW, winH, 0.04 * k)
+  ctx.fill()
+  // Window reflection.
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
+  roundedPath(ctx, winX + 0.05 * k, winY + 0.05 * k, winW * 0.4, winH * 0.3, 0.02 * k)
+  ctx.fill()
+  // Window cross bars.
+  ctx.strokeStyle = '#8b6d45'
+  ctx.lineWidth = Math.max(1, 0.02 * k)
   ctx.beginPath()
-  ctx.moveTo(x - w * 0.55, y - h)
-  ctx.lineTo(x, y - h - 0.35 * k)
-  ctx.lineTo(x + w * 0.55, y - h)
+  ctx.moveTo(x, winY)
+  ctx.lineTo(x, winY + winH)
+  ctx.moveTo(winX, winY + winH / 2)
+  ctx.lineTo(winX + winW, winY + winH / 2)
+  ctx.stroke()
+
+  // Roof with shingles.
+  const roofGrad = ctx.createLinearGradient(0, roofY - 0.4 * k, 0, roofY)
+  roofGrad.addColorStop(0, '#c0392b')
+  roofGrad.addColorStop(1, '#922b21')
+  ctx.fillStyle = roofGrad
+  ctx.beginPath()
+  ctx.moveTo(x - w * 0.58, roofY)
+  ctx.lineTo(x, roofY - 0.42 * k)
+  ctx.lineTo(x + w * 0.58, roofY)
   ctx.closePath()
   ctx.fill()
-  // Sign.
-  ctx.fillStyle = '#fff4ed'
-  roundedPath(ctx, x - 0.22 * k, y - h + 0.5 * k, 0.44 * k, 0.18 * k, 0.03 * k)
+  // Roof ridge.
+  ctx.fillStyle = '#7b241c'
+  roundedPath(ctx, x - 0.04 * k, roofY - 0.42 * k, 0.08 * k, 0.06 * k, 0.03 * k)
   ctx.fill()
-  ctx.fillStyle = colors.accent
-  ctx.font = `bold ${Math.max(8, 0.14 * k)}px ui-rounded`
+  // Shingle lines.
+  ctx.strokeStyle = 'rgba(120, 30, 20, 0.5)'
+  ctx.lineWidth = Math.max(1, 0.01 * k)
+  for (let i = 1; i < 5; i++) {
+    const ry = roofY - i * 0.085 * k
+    const rw = w * 0.58 * (1 - i / 5)
+    ctx.beginPath()
+    ctx.moveTo(x - rw, ry)
+    ctx.lineTo(x + rw, ry)
+    ctx.stroke()
+  }
+
+  // Sign board.
+  const signY = roofY + 0.45 * k
+  ctx.fillStyle = '#fff4ed'
+  roundedPath(ctx, x - 0.25 * k, signY, 0.5 * k, 0.2 * k, 0.035 * k)
+  ctx.fill()
+  ctx.strokeStyle = '#c99668'
+  ctx.lineWidth = Math.max(1, 0.02 * k)
+  ctx.stroke()
+  // Sign text.
+  ctx.fillStyle = '#c0392b'
+  ctx.font = `bold ${Math.max(9, 0.15 * k)}px ui-rounded`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText('KIOSCO', x, y - h + 0.59 * k)
+  ctx.fillText('KIOSCO', x, signY + 0.1 * k)
+
+  // Little awning over window.
+  ctx.fillStyle = '#e74c3c'
+  ctx.beginPath()
+  ctx.moveTo(x - winW / 2 - 0.05 * k, winY)
+  ctx.lineTo(x, winY - 0.12 * k)
+  ctx.lineTo(x + winW / 2 + 0.05 * k, winY)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = '#c0392b'
+  ctx.lineWidth = Math.max(1, 0.015 * k)
+  ctx.stroke()
+
+  // Flower boxes under window.
+  for (const side of [-1, 1] as const) {
+    const fx = x + side * winW * 0.55
+    ctx.fillStyle = '#8b6d45'
+    roundedPath(ctx, fx - 0.12 * k, winY + winH + 0.02 * k, 0.24 * k, 0.1 * k, 0.02 * k)
+    ctx.fill()
+    // Flowers.
+    for (let fi = 0; fi < 3; fi++) {
+      ctx.fillStyle = fi % 2 === 0 ? '#ff6b9d' : '#ffd24a'
+      circlePath(ctx, fx + (fi - 1) * 0.07 * k, winY + winH + 0.07 * k, 0.04 * k)
+      ctx.fill()
+    }
+  }
 }
 
 // -------------------------------------------------------------- collectibles

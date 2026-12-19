@@ -15,6 +15,7 @@ const CRASH_LINES: Record<ObstacleKind, string> = {
   planter: '¡Esa maceta no se salta!',
   balloon: '¡El globo se te escapó!',
   kiosk: '¡Cuidado con el kiosco!',
+  aggroBus: '¡El bus loco te persiguió con sus luces!',
 }
 
 export function GameOverModal() {
