@@ -5,6 +5,7 @@ import {
   ArrowUp,
   CircleHelp,
   Info,
+  MousePointerClick,
   Play,
   RefreshCw,
   Sparkles,
@@ -27,6 +28,7 @@ export function HomeScreen() {
   const checkForUpdate = useGameStore((state) => state.checkForUpdate)
   const checkingUpdate = useGameStore((state) => state.checkingUpdate)
   const [showHowTo, setShowHowTo] = useState(false)
+  const [showTapToStart, setShowTapToStart] = useState(false)
   const avatar = useGameStore(s => s.avatar)
   const chooseAvatar = useGameStore(s => s.chooseAvatar)
 
@@ -34,6 +36,27 @@ export function HomeScreen() {
     gameAudio.unlock()
     gameAudio.cue('click')
     startGame()
+  }
+
+  // Show tap-to-start overlay if audio not unlocked yet
+  useEffect(() => {
+    const checkAudio = () => {
+      // Check if we've already unlocked in this session
+      const unlocked = sessionStorage.getItem('anto-run:audio-unlocked')
+      if (!unlocked) {
+        setShowTapToStart(true)
+      }
+    }
+    checkAudio()
+  }, [])
+
+  const handleTapToStart = () => {
+    gameAudio.forceUnlock()
+    gameAudio.cue('click')
+    sessionStorage.setItem('anto-run:audio-unlocked', '1')
+    setShowTapToStart(false)
+    // Small delay to let audio unlock, then start
+    setTimeout(() => startGame(), 150)
   }
 
   return (
@@ -133,6 +156,28 @@ export function HomeScreen() {
       </div>
 
       {showHowTo && <HowToModal onClose={() => setShowHowTo(false)} />}
+
+      {showTapToStart && (
+        <div
+          className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-cream/98 px-4"
+          onClick={handleTapToStart}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleTapToStart() }}
+          tabIndex={0}
+          role="button"
+          aria-label="Toca para activar sonido y empezar"
+        >
+          <div className="animate-float grid size-28 place-items-center rounded-[2rem] border-4 border-white bg-berry text-white shadow-[0_10px_0_#7e2355,0_0_40px_rgba(244,142,170,0.4)]">
+            <MousePointerClick className="size-14" aria-hidden="true" />
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-black text-berry mb-2">¡Toca para empezar!</p>
+            <p className="text-sm font-bold text-ink-soft">Activa el sonido y comienza la carrera</p>
+          </div>
+          <div className="h-2 w-48 overflow-hidden rounded-full bg-white/50">
+            <div className="h-full w-1/3 animate-pulse rounded-full bg-berry" />
+          </div>
+        </div>
+      )}
     </section>
   )
 }
