@@ -29,7 +29,8 @@ export function GameCanvas() {
     const engine = new RunnerEngine()
     engineRef.current = engine
     engine.callbacks = {
-      onHud: (hud) => useGameStore.getState().setHud(hud.score, hud.stars),
+      onHud: (hud) => useGameStore.getState().setHud(hud.score, hud.stars,
+        engine.state.player.shield, Math.ceil(engine.state.player.magnetTime)),
       onCue: (cue, value) => gameAudio.cue(cue, value),
       onGameOver: (result) => useGameStore.getState().finishRun(result),
     }
@@ -63,7 +64,7 @@ export function GameCanvas() {
       lastTime = now
       engine.update(dt)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      drawScene(ctx, { width: cssWidth, height: cssHeight }, engine.state)
+      drawScene(ctx, { width: cssWidth, height: cssHeight }, engine.state, useGameStore.getState().avatar)
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)

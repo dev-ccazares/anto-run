@@ -49,8 +49,14 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (screen === 'menu' || screen === 'playing') gameAudio.startMusic()
-    else gameAudio.stopMusic()
+    const sync = () => {
+      if (screen === 'menu' || screen === 'playing' ||
+        (screen === 'paused' && useGameStore.getState().autoPaused && document.hidden)) gameAudio.startMusic()
+      else gameAudio.stopMusic()
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
   }, [screen])
 
   useEffect(() => {

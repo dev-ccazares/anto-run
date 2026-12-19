@@ -14,6 +14,11 @@ export const GAME = {
   jumpVelocity: 5.4,
   gravity: 14,
   fastFallVelocity: -8.5,
+  duckSeconds: 0.85,
+  magnetSeconds: 8,
+  roofHeight: 1.48,
+  busLength: 7,
+  rampLength: 5,
   /** Approximate centre of the runner's body above the feet. */
   playerCenterHeight: 0.86,
   startSpeed: 11,
@@ -50,6 +55,9 @@ export interface ObstacleInfo {
 }
 
 export const OBSTACLE_INFO: Record<ObstacleKind, ObstacleInfo> = {
+  banner: { jumpable: false, clearance: Infinity, label: 'banderín' },
+  bus: { jumpable: false, clearance: Infinity, label: 'bus' },
+  rampBus: { jumpable: false, clearance: Infinity, label: 'bus con rampa' },
   puddle: { jumpable: true, clearance: 0.26, label: 'charco' },
   cone: { jumpable: true, clearance: 0.4, label: 'cono' },
   bench: { jumpable: false, clearance: Number.POSITIVE_INFINITY, label: 'banco' },

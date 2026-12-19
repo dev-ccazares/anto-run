@@ -3,8 +3,7 @@
 A React + Vite + TypeScript PWA endless runner made for kids: **Anto Run ·
 ¡Carrera por el parque!**.
 
-Run down a three-lane park path, dodge benches and planters, jump puddles and
-cones, and collect stars. It works on phones, tablets and desktop, installs as a
+Choose a girl or boy and race the park ranger along three urban lanes. Ride ramps onto bus roofs, duck under bunting, and collect shields, star magnets and stars. It works on phones, tablets and desktop, installs as a
 PWA and plays offline after the first load.
 
 - **No backend, no accounts, no ads, no external APIs.** A static folder is the
@@ -39,10 +38,10 @@ Open the printed URL. The app is fully playable in the browser.
 | --- | --- | --- |
 | Change lane | Swipe left / right, or arrow buttons | ← / → or A / D |
 | Jump | Swipe up, or **Salta** button | ↑, W or Space |
-| Land quickly | Swipe down | ↓ or S |
+| Duck / land quickly | Swipe down | ↓ or S |
 | Pause / resume | Pause button | Esc or P |
 
-The game pauses automatically when the tab is hidden or the window loses focus.
+Touch devices show a swipe guide; tap **Ver botones** for an optional pad. The game pauses automatically when the tab is hidden or the window loses focus. A hidden, automatically paused game keeps its music loop playing if the device permits background audio.
 
 ## How it plays
 
@@ -68,9 +67,7 @@ npm ci
 npm run build
 ```
 
-Upload the **contents of `dist/`** to any static host. GitHub Pages builds and
-deploys automatically on pushes to `main` once **Settings → Pages → Source →
-GitHub Actions** is enabled. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for
+The [live game](https://dev-ccazares.github.io/anto-run/) is served from the root of the `gh-pages` branch. Build with `npm run build -- --base /anto-run/` and publish the contents of `dist/` there. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for
 the static-host notes, PWA update flow and real-device test checklist.
 
 ## Project layout

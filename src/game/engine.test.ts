@@ -159,7 +159,8 @@ describe('RunnerEngine input and physics', () => {
     }
     // Without fast-fall the full jump lasts about 0.77 s.
     expect(time).toBeLessThan(0.45)
-    expect(engine.input('down')).toBe(false)
+    expect(engine.input('down')).toBe(true)
+    expect(engine.state.player.duckTime).toBeGreaterThan(0)
   })
 
   it('clamps huge frame gaps so the tab cannot skip ahead', () => {
@@ -178,6 +179,61 @@ describe('RunnerEngine input and physics', () => {
 })
 
 describe('RunnerEngine obstacles and stars', () => {
+  it('passes under bunting only during a duck', () => {
+    const { engine, advance, addObstacle } = startEngine()
+    engine.input('down')
+    addObstacle('banner', 0, 1)
+    advance(0.3)
+    expect(engine.state.mode).toBe('run')
+    advance(GAME.duckSeconds)
+    addObstacle('banner', 0, 1)
+    advance(0.3)
+    expect(engine.state.hitKind).toBe('banner')
+  })
+
+  it('consumes one shield and attracts stars for a limited time', () => {
+    const { engine, advance, addObstacle, addStar } = startEngine()
+    for (const power of ['shield', 'magnet'] as const) {
+      engine.state.collectibles.push({ id: 700, power, collected: false, y: 0.7, z: 1, lane: 0 })
+    }
+    advance(0.1)
+    addStar(1, 1)
+    addObstacle('bench', 0, 1)
+    advance(0.2)
+    expect(engine.state.collectedStars).toBe(1)
+    expect(engine.state.player.shield).toBe(false)
+    expect(engine.state.player.magnetTime).toBeGreaterThan(7)
+    engine.setPaused(true)
+    const before = engine.state.player.magnetTime
+    advance(1)
+    expect(engine.state.player.magnetTime).toBe(before)
+    engine.setPaused(false)
+    addObstacle('bench', 0, 1)
+    advance(0.2)
+    expect(engine.state.hitKind).toBe('bench')
+    engine.startRun()
+    expect(engine.state.player.magnetTime).toBe(0)
+  })
+
+  it('climbs a ramp, collects roof stars, and drops when changing lane', () => {
+    const { engine, advance, addObstacle, addStar } = startEngine()
+    addObstacle('rampBus', 0, GAME.rampLength)
+    addStar(0, GAME.rampLength + 1, GAME.roofHeight + GAME.groundStarHeight)
+    advance(0.22)
+    expect(engine.state.player.floorY).toBeGreaterThan(0.4)
+    advance(0.38)
+    expect(engine.state.mode).toBe('run')
+    expect(engine.state.player.floorY).toBe(GAME.roofHeight)
+    expect(engine.state.collectedStars).toBe(1)
+    engine.input('right')
+    advance(0.02)
+    expect(engine.state.player.airborne).toBe(true)
+    advance(0.65)
+    expect(engine.state.player.floorY + engine.state.player.jumpY).toBe(0)
+    addObstacle('bus', 1, 1)
+    advance(0.2)
+    expect(engine.state.hitKind).toBe('bus')
+  })
   it('crashes into a bench in the same lane exactly once', () => {
     const { engine, advance, addObstacle, gameOvers, cues } = startEngine()
     addObstacle('bench', 0, 2.2)

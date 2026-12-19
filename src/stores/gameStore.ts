@@ -1,8 +1,10 @@
 import { create } from 'zustand'
-import type { ObstacleKind, RunResult } from '../game/types'
+import type { Avatar, ObstacleKind, RunResult } from '../game/types'
 import {
   applyRunToRecords,
   loadRecords,
+  loadAvatar,
+  saveAvatar,
   loadSettings,
   saveRecords,
   saveSettings,
@@ -28,6 +30,11 @@ export interface LastRun {
 }
 
 interface GameStore {
+  autoPaused: boolean
+  avatar: Avatar
+  chooseAvatar: (avatar: Avatar) => void
+  shield: boolean
+  magnetSeconds: number
   screen: Screen
   hudScore: number
   hudStars: number
@@ -48,7 +55,7 @@ interface GameStore {
   resumeGame: () => void
   pauseIfPlaying: () => void
   goHome: () => void
-  setHud: (score: number, stars: number) => void
+  setHud: (score: number, stars: number, shield?: boolean, magnetSeconds?: number) => void
   finishRun: (result: RunResult) => void
   toggleSound: () => void
 
@@ -62,6 +69,11 @@ let pwaSubscribed = false
 
 export const useGameStore = create<GameStore>((set, get) => ({
   screen: 'menu',
+  autoPaused: false,
+  avatar: loadAvatar(),
+  chooseAvatar: avatar => { saveAvatar(avatar); set({ avatar }) },
+  shield: false,
+  magnetSeconds: 0,
   hudScore: 0,
   hudStars: 0,
   records: loadRecords(),
@@ -76,29 +88,29 @@ export const useGameStore = create<GameStore>((set, get) => ({
   updateMessage: null,
 
   startGame: () => {
-    set({ screen: 'playing', hudScore: 0, hudStars: 0, lastRun: null })
+    set({ screen: 'playing', autoPaused: false, hudScore: 0, hudStars: 0, shield: false, magnetSeconds: 0, lastRun: null })
   },
 
   pauseGame: () => {
-    if (get().screen === 'playing') set({ screen: 'paused' })
+    if (get().screen === 'playing') set({ screen: 'paused', autoPaused: false })
   },
 
   pauseIfPlaying: () => {
-    if (get().screen === 'playing') set({ screen: 'paused' })
+    if (get().screen === 'playing') set({ screen: 'paused', autoPaused: true })
   },
 
   resumeGame: () => {
-    if (get().screen === 'paused') set({ screen: 'playing' })
+    if (get().screen === 'paused') set({ screen: 'playing', autoPaused: false })
   },
 
   goHome: () => {
     set({ screen: 'menu', lastRun: null })
   },
 
-  setHud: (score, stars) => {
+  setHud: (score, stars, shield = false, magnetSeconds = 0) => {
     const state = get()
-    if (state.hudScore === score && state.hudStars === stars) return
-    set({ hudScore: score, hudStars: stars })
+    if (state.hudScore === score && state.hudStars === stars && shield === state.shield && magnetSeconds === state.magnetSeconds) return
+    set({ hudScore: score, hudStars: stars, shield, magnetSeconds })
   },
 
   finishRun: (result) => {

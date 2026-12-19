@@ -20,7 +20,8 @@ function clampLane(value: number): Lane {
 }
 
 function makePlayer(): PlayerState {
-  return { lane: 0, visualX: 0, jumpY: 0, vy: 0, airborne: false, runPhase: 0 }
+  return { lane: 0, visualX: 0, jumpY: 0, vy: 0, airborne: false, runPhase: 0,
+    floorY: 0, duckTime: 0, magnetTime: 0, shield: false }
 }
 
 /**
@@ -40,6 +41,7 @@ export class RunnerEngine {
   private lastHudStars = -1
   private hudCooldown = 0
   private starChain = 0
+  private rowNumber = 0
   private starChainTimer = 0
   private attractTimer = 1
   private decorCountdown = 0
@@ -48,6 +50,7 @@ export class RunnerEngine {
     this.rng = createRng(seed)
     this.state = {
       mode: 'attract',
+      followerX: 0,
       paused: false,
       clock: 0,
       elapsed: 0,
@@ -79,6 +82,12 @@ export class RunnerEngine {
       case 'jump':
         return this.jump(true)
       case 'down':
+        if (!state.player.airborne) {
+          if (state.player.duckTime > 0) return false
+          state.player.duckTime = GAME.duckSeconds
+          this.cue('lane')
+          return true
+        }
         return this.fastFall()
     }
   }
@@ -95,6 +104,7 @@ export class RunnerEngine {
     const player = this.state.player
     if (player.airborne) return false
     player.airborne = true
+    player.duckTime = 0
     player.vy = GAME.jumpVelocity
     if (sound) this.cue('jump')
     return true
@@ -124,11 +134,9 @@ export class RunnerEngine {
     state.obstacles = []
     state.collectibles = []
     state.sparks = []
-    state.player.lane = 0
-    state.player.visualX = 0
-    state.player.jumpY = 0
-    state.player.vy = 0
-    state.player.airborne = false
+    Object.assign(state.player, makePlayer())
+    state.followerX = 0
+    this.rowNumber = 0
 
     this.nextSpawnAt = GAME.firstSpawnDistance
     this.starChain = 0
@@ -209,6 +217,9 @@ export class RunnerEngine {
     const player = state.player
 
     state.elapsed += dt
+    player.duckTime = Math.max(0, player.duckTime - dt)
+    player.magnetTime = Math.max(0, player.magnetTime - dt)
+    state.followerX += (player.visualX - state.followerX) * (1 - Math.exp(-3 * dt))
     state.speed = Math.min(
       GAME.maxSpeed,
       GAME.startSpeed + GAME.acceleration * state.elapsed,
@@ -225,7 +236,16 @@ export class RunnerEngine {
 
     while (state.distance >= this.nextSpawnAt) {
       const difficulty = Math.min(1, state.distance / GAME.difficultyDistance)
-      const row = generateRow(this.rng, difficulty, GAME.spawnZ)
+      const row = generateRow(this.rng, difficulty, GAME.spawnZ, this.rowNumber)
+      if (this.rowNumber % 4 === 0) {
+        const free = LANES.filter(lane => !row.obstacles.some(o => o.lane === lane))
+        state.collectibles.push({
+          id: this.nextId++, lane: free[Math.floor(this.rng() * free.length)] ?? 0,
+          z: GAME.spawnZ - 3, y: GAME.groundStarHeight, collected: false,
+          power: this.rowNumber % 8 === 0 ? 'shield' : 'magnet',
+        })
+      }
+      this.rowNumber++
       for (const spec of row.obstacles) {
         const info = OBSTACLE_INFO[spec.kind]
         state.obstacles.push({
@@ -256,7 +276,8 @@ export class RunnerEngine {
     if (state.mode === 'over') return
 
     this.moveCollectibles(move)
-    state.obstacles = state.obstacles.filter((obstacle) => obstacle.z > GAME.removeZ)
+    state.obstacles = state.obstacles.filter(o =>
+      o.z + (o.kind === 'bus' || o.kind === 'rampBus' ? GAME.busLength : 0) > GAME.removeZ)
     state.collectibles = state.collectibles.filter(
       (star) => !star.collected && star.z > GAME.removeZ,
     )
@@ -272,31 +293,69 @@ export class RunnerEngine {
     const state = this.state
     const player = state.player
 
+    let floor = 0
     for (const obstacle of state.obstacles) {
       obstacle.z -= move
+      if (obstacle.kind === 'bus' || obstacle.kind === 'rampBus') {
+        if (obstacle.resolved || obstacle.lane !== player.lane) continue
+        const front = obstacle.z - GAME.hitZ
+        if (obstacle.kind === 'rampBus' && front > 0 && front <= GAME.rampLength) {
+          floor = GAME.roofHeight * (1 - front / GAME.rampLength)
+          continue
+        }
+        if (front > 0 || front < -GAME.busLength) continue
+        if (player.floorY + player.jumpY >= GAME.roofHeight - 0.02 ||
+            (obstacle.kind === 'rampBus' && player.floorY > 0 && front >= -move)) {
+          floor = GAME.roofHeight
+          continue
+        }
+        // An unprotected side or front hit ends the chase, even after a lane change.
+      }
       if (obstacle.resolved || obstacle.z > GAME.hitZ) continue
       obstacle.resolved = true
       if (obstacle.lane !== player.lane) continue
       if (obstacle.jumpable && player.jumpY >= obstacle.clearance) continue
+      if (obstacle.kind === 'banner' && player.duckTime > 0 && !player.airborne) continue
+      if (player.shield) {
+        player.shield = false
+        this.createCrashSparks(player.lane)
+        this.cue('land')
+        continue
+      }
       this.crash(obstacle)
       return
     }
+    if (floor < player.floorY) {
+      player.jumpY += player.floorY - floor
+      player.airborne = true
+      player.duckTime = 0
+    } else if (player.airborne && floor > player.floorY) {
+      player.jumpY = Math.max(0, player.jumpY - (floor - player.floorY))
+    }
+    player.floorY = floor
   }
 
   private moveCollectibles(move: number): void {
     const state = this.state
     const player = state.player
-    const center = player.jumpY + GAME.playerCenterHeight
+    const center = player.floorY + player.jumpY + GAME.playerCenterHeight
 
     for (const star of state.collectibles) {
       const previousZ = star.z
       star.z -= move
       if (star.collected) continue
       if (previousZ < -GAME.starHitZ || star.z > GAME.starHitZ) continue
-      if (star.lane !== player.lane) continue
-      if (Math.abs(star.y - center) > GAME.starReach) continue
+      const attracted = !star.power && player.magnetTime > 0
+      if (!attracted && (star.lane !== player.lane || Math.abs(star.y - center) > GAME.starReach)) continue
 
       star.collected = true
+      if (star.power) {
+        if (star.power === 'shield') player.shield = true
+        else player.magnetTime = GAME.magnetSeconds
+        this.createStarSparks(star)
+        this.cue('start')
+        continue
+      }
       state.collectedStars += 1
       this.starChainTimer = 1.1
       this.cue('star', this.starChain)

@@ -193,7 +193,7 @@ async function checkForUpdate(): Promise<void> {
       return
     }
 
-    if (target.installing) return
+    if (target.installing || (published.ok && isInstalledVersion(target, published.version))) return
 
     await target.update()
     if (target.waiting) markRefresh(target)
@@ -347,6 +347,9 @@ export async function checkForPwaUpdateNow(): Promise<PwaCheckResult> {
     }
   }
 
+  if (published.ok && !target.waiting && !target.installing && isInstalledVersion(target, published.version)) {
+    return { status: 'current', version: published.version }
+  }
   if (!target.waiting) {
     try {
       await target.update()

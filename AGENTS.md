@@ -72,7 +72,8 @@ src/
 - Input actions: `left`, `right`, `jump`, `down`.
   - `left`/`right` step one lane, clamped to −1…1; return `false` at the edge.
   - `jump` only when grounded (`player.airborne === false`).
-  - `down` while airborne fast-falls; grounded it returns `false`.
+  - `down` while airborne fast-falls; on the ground it ducks briefly under bunting.
+  - Orange ramps lead onto bus roofs. A shield absorbs one collision; a magnet collects stars across lanes for eight seconds of game time.
 - Obstacles are tested once at `hitZ` (`z <= GAME.hitZ`), only against the
   current `player.lane`. Jumpable kinds (`puddle`, `cone`) are cleared when
   `player.jumpY >= clearance`; tall kinds (`bench`, `planter`) have
@@ -102,7 +103,7 @@ src/
 - `gameAudio` is a module singleton. It never creates an `AudioContext` before a
   user gesture (`unlock()` is called on first pointerdown/keydown and on the
   Play button).
-- Music loops on `menu` and `playing`, stops on `paused` and `gameover`.
+- Music loops on `menu` and `playing`. An automatically paused hidden run keeps its loop where supported; visible pause and game over stop it.
 - `SoundCue` from the engine: `jump`, `land`, `lane`, `star` (value = star
   chain index → pentatonic pitch), `crash`, `start`. The app also uses `record`
   and `click` in `audio.ts` only; the engine never emits those.

@@ -3,21 +3,15 @@
 Anto Run is a **static PWA**. Production needs only the files inside `dist/`.
 There is no Node.js runtime, database server or API to deploy.
 
-The GitHub Pages workflow deploys to the repository's Pages URL (for example
-`https://<user>.github.io/anto-run/`). Any static host works as long as HTTPS is
-enabled.
+Production: https://dev-ccazares.github.io/anto-run/. Any HTTPS static host can also serve the game.
 
 ## GitHub Pages
 
-1. In the repository, open **Settings → Pages → Build and deployment** and
-   select **GitHub Actions** as the source.
-2. Work on development branches. Pushing to them or opening a pull request does
-   not publish the app. Merging into `main` or pushing directly to `main`
-   triggers `.github/workflows/pages.yml`.
-3. Check **Actions → Deploy to GitHub Pages**. Tests, lint, the audit and the
-   production build must pass before the `deploy` job publishes `dist/`.
+1. Source lives on `main`. Run the checks below and `npm run lint`.
+2. Build with `npm run build -- --base /anto-run/`. Publish the **contents** of `dist/` (including `.nojekyll`) to the `gh-pages` branch.
+3. In **Settings → Pages**, select **Deploy from a branch → gh-pages → / (root)**. Check the public `version.json` when deployment completes.
 
-The workflow uses the base path reported by Pages. To reproduce the project
+To reproduce the project
 site build locally, run `npm run build -- --base /anto-run/`. For a custom
 domain or root host, use the regular root build below. Different origins have
 separate browser storage, so records do not move between them.
@@ -31,7 +25,7 @@ npm test
 npm run build
 ```
 
-Pages runs the same audit, including build dependencies. The scoped `glob`
+The audit includes build dependencies. The scoped `glob`
 override in `package.json` keeps Workbox 7.4.1 on a patched matcher; revisit it
 when upgrading Workbox and verify the generated service worker.
 

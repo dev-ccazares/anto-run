@@ -1,3 +1,13 @@
+import type { Avatar } from '../game/types'
+
+export function loadAvatar(): Avatar {
+  return readJson('anto-run:avatar') === 'boy' ? 'boy' : 'girl'
+}
+
+export function saveAvatar(avatar: Avatar): void {
+  writeJson('anto-run:avatar', avatar)
+}
+
 export interface Records {
   bestScore: number
   totalStars: number

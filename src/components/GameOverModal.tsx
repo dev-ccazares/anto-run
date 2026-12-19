@@ -5,6 +5,9 @@ import { useGameStore } from '../stores/gameStore'
 import { formatNumber } from '../utils/format'
 
 const CRASH_LINES: Record<ObstacleKind, string> = {
+  banner: '¡Agáchate al pasar bajo el banderín!',
+  bus: '¡Busca el bus que tiene rampa!',
+  rampBus: '¡Entra por el principio de la rampa!',
   puddle: '¡Casi saltas el charco!',
   cone: '¡Ese cono te sorprendió!',
   bench: '¡Cuidado con el banco!',

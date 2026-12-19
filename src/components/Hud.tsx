@@ -1,4 +1,4 @@
-import { Pause, Star } from 'lucide-react'
+import { Magnet, Pause, Shield, Star } from 'lucide-react'
 import { gameAudio } from '../game/audio'
 import { useGameStore } from '../stores/gameStore'
 import { formatNumber } from '../utils/format'
@@ -6,6 +6,8 @@ import { formatNumber } from '../utils/format'
 export function Hud() {
   const score = useGameStore((state) => state.hudScore)
   const stars = useGameStore((state) => state.hudStars)
+  const shield = useGameStore(s => s.shield)
+  const magnet = useGameStore(s => s.magnetSeconds)
   const screen = useGameStore((state) => state.screen)
   const pauseGame = useGameStore((state) => state.pauseGame)
 
@@ -18,6 +20,8 @@ export function Hud() {
         <p className="tabular-nums text-3xl font-black leading-none text-berry sm:text-4xl">
           {formatNumber(score)}
         </p>
+        {shield && <span className="flex items-center gap-1 text-xs text-ink"><Shield size={14}/> Escudo</span>}
+        {magnet > 0 && <span className="flex items-center gap-1 text-xs text-berry"><Magnet size={14}/> Imán · {magnet} s</span>}
       </div>
 
       <div className="flex items-center gap-2">

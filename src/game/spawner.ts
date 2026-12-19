@@ -77,7 +77,14 @@ function starArc(lane: Lane, obstacleZ: number): StarSpec[] {
  * always leave a safe way through: at most two lanes ever hold obstacles, so
  * there is always a free lane, and jumpable obstacles can also be hopped over.
  */
-export function generateRow(rng: Rng, difficulty: number, spawnZ: number): RowSpec {
+export function generateRow(rng: Rng, difficulty: number, spawnZ: number, rowNumber?: number): RowSpec {
+  if (rowNumber !== undefined && rowNumber % 3 === 1) {
+    const [ramp, bus] = shuffled(rng, LANES) as [Lane, Lane, Lane]
+    return {
+      obstacles: [{ kind: 'rampBus', lane: ramp, z: spawnZ }, { kind: 'bus', lane: bus, z: spawnZ }],
+      stars: starLine(ramp, spawnZ + 1, 4).map(s => ({ ...s, y: GAME.roofHeight + s.y })),
+    }
+  }
   const d = Math.min(1, Math.max(0, difficulty))
   const roll = rng()
   const starRowChance = 0.14
@@ -118,7 +125,7 @@ export function generateRow(rng: Rng, difficulty: number, spawnZ: number): RowSp
     return { obstacles: [{ kind, lane, z: spawnZ }], stars }
   }
 
-  const kind = pick(rng, TALL_KINDS)
+  const kind = rng() < 0.5 ? 'banner' : pick(rng, TALL_KINDS)
   const freeLanes = LANES.filter((candidate) => candidate !== lane)
   const stars =
     rng() < 0.55

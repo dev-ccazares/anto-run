@@ -3,7 +3,9 @@ export const LANES: readonly Lane[] = [-1, 0, 1]
 
 export type JumpableKind = 'puddle' | 'cone'
 export type TallKind = 'bench' | 'planter'
-export type ObstacleKind = JumpableKind | TallKind
+export type ObstacleKind = JumpableKind | TallKind | 'banner' | 'bus' | 'rampBus'
+export type Avatar = 'girl' | 'boy'
+export type Power = 'shield' | 'magnet'
 export type DecorKind = 'tree' | 'bush' | 'flowers' | 'lamp'
 
 export type GameAction = 'left' | 'right' | 'jump' | 'down'
@@ -31,6 +33,7 @@ export interface Obstacle {
 }
 
 export interface Collectible {
+  power?: Power
   id: number
   lane: Lane
   z: number
@@ -64,6 +67,10 @@ export interface Spark {
 }
 
 export interface PlayerState {
+  floorY: number
+  duckTime: number
+  magnetTime: number
+  shield: boolean
   /** Target lane for collisions and controls. */
   lane: Lane
   /** Smoothed lateral position used for drawing. */
@@ -75,6 +82,7 @@ export interface PlayerState {
 }
 
 export interface EngineState {
+  followerX: number
   mode: EngineMode
   paused: boolean
   /** Animation clock; frozen while paused or after a crash. */

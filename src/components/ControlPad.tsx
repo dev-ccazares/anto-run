@@ -1,5 +1,6 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Hand } from 'lucide-react'
 import { sendGameAction } from '../game/input'
 import type { GameAction } from '../game/types'
 
@@ -11,13 +12,27 @@ function press(action: GameAction) {
 }
 
 export function ControlPad() {
+  const [buttons, setButtons] = useState(false)
   return (
     <>
+      <div className="swipe-guide pointer-events-none absolute inset-x-0 bottom-[max(0.6rem,env(safe-area-inset-bottom))] z-30 mx-auto w-fit max-w-full items-center gap-2 rounded-2xl bg-cream/95 px-3 text-xs text-ink shadow-md">
+        <Hand size={20} aria-hidden="true"/>
+        <div>
+          <p>Desliza el dedo</p>
+          <div className="flex flex-wrap gap-x-2 text-[0.68rem]">
+            <span className="inline-flex items-center"><ArrowLeft size={12}/><ArrowRight size={12}/> Carril</span>
+            <span className="inline-flex items-center"><ArrowUp size={12}/> Salta</span>
+            <span className="inline-flex items-center"><ArrowDown size={12}/> Agáchate</span>
+          </div>
+        </div>
+        <button className="pointer-events-auto min-h-11 text-berry underline" aria-pressed={buttons}
+          onClick={() => setButtons(!buttons)}>{buttons ? 'Ocultar botones' : 'Ver botones'}</button>
+      </div>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-36 bg-gradient-to-t from-cream/85 via-cream/35 to-transparent"
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-center gap-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:gap-6">
+      <div data-buttons={buttons} className="control-buttons pointer-events-none absolute inset-x-0 bottom-0 z-30 flex items-end justify-center gap-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:gap-6">
         <button
           type="button"
           aria-label="Cambiar al carril izquierdo"
@@ -39,6 +54,10 @@ export function ControlPad() {
           <span className="text-[0.62rem] font-black uppercase tracking-[0.16em]">
             Salta
           </span>
+        </button>
+        <button type="button" aria-label="Agacharse" onPointerDown={press('down')}
+          className="pad-btn pointer-events-auto grid size-[4.5rem] place-content-center justify-items-center rounded-full border-[3px] border-white bg-mint text-ink shadow-md">
+          <ArrowDown aria-hidden="true"/><span className="text-xs">Agacha</span>
         </button>
 
         <button

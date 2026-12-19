@@ -17,6 +17,7 @@ import {
 import { gameAudio } from '../game/audio'
 import { useGameStore } from '../stores/gameStore'
 import { formatNumber } from '../utils/format'
+import { APP_VERSION } from '../utils/version'
 
 export function HomeScreen() {
   const records = useGameStore((state) => state.records)
@@ -26,6 +27,8 @@ export function HomeScreen() {
   const checkForUpdate = useGameStore((state) => state.checkForUpdate)
   const checkingUpdate = useGameStore((state) => state.checkingUpdate)
   const [showHowTo, setShowHowTo] = useState(false)
+  const avatar = useGameStore(s => s.avatar)
+  const chooseAvatar = useGameStore(s => s.chooseAvatar)
 
   const handlePlay = () => {
     gameAudio.unlock()
@@ -50,6 +53,7 @@ export function HomeScreen() {
             className={`size-5 ${checkingUpdate ? 'animate-spin' : ''}`}
             aria-hidden="true"
           />
+          <span className="text-[0.55rem] leading-none">{APP_VERSION}</span>
         </button>
 
         <p className="home-kicker inline-flex items-center gap-1.5 rounded-full border-2 border-white/85 bg-white/75 px-3.5 py-1 text-[0.7rem] font-black uppercase tracking-[0.18em] text-berry shadow-sm backdrop-blur-md">
@@ -66,6 +70,11 @@ export function HomeScreen() {
 
       <div className="home-panel-wrap flex justify-center px-[max(0.9rem,env(safe-area-inset-left))] pb-[max(0.8rem,env(safe-area-inset-bottom))]">
         <div className="home-panel w-full max-w-md rounded-[2rem] border-2 border-white bg-cream/92 p-4 shadow-[0_-8px_36px_rgba(87,54,78,0.16)] backdrop-blur-md sm:max-w-lg sm:p-5">
+          <div role="group" aria-label="Elige tu personaje" className="mb-2 flex shrink-0 items-center justify-center gap-1 rounded-2xl bg-white/70 p-1 landscape:mb-0">
+            {(['girl', 'boy'] as const).map(a => <button key={a} type="button" aria-pressed={a === avatar}
+              className={`min-h-11 rounded-xl px-3 text-sm font-black ${a === avatar ? 'bg-berry text-white' : 'text-berry'}`}
+              onClick={() => chooseAvatar(a)}>{a === 'girl' ? 'Niña' : 'Niño'}</button>)}
+          </div>
           <div className="home-actions flex items-stretch gap-2">
             <button
               type="button"
@@ -129,6 +138,8 @@ export function HomeScreen() {
 }
 
 function HowToModal({ onClose }: { onClose: () => void }) {
+  const checkForUpdate = useGameStore(s => s.checkForUpdate)
+  const checking = useGameStore(s => s.checkingUpdate)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
@@ -172,34 +183,40 @@ function HowToModal({ onClose }: { onClose: () => void }) {
                 <ArrowRight className="size-5" aria-hidden="true" />
               </span>
             </span>
-            <span>Desliza a los lados o toca las flechas para cambiar de carril.</span>
+            <span>Desliza el dedo a los lados para cambiar de carril. ¡El guardaparques te sigue!</span>
           </li>
           <li className="flex items-center gap-3 rounded-2xl bg-white/80 p-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-lilac text-berry">
               <ArrowUp className="size-6" aria-hidden="true" />
             </span>
             <span>
-              Desliza hacia arriba o toca <strong>Salta</strong> para pasar por encima de
-              charcos y conos.
+              Desliza hacia arriba para saltar charcos y conos. Hacia abajo te agachas bajo los banderines.
             </span>
           </li>
           <li className="flex items-center gap-3 rounded-2xl bg-white/80 p-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-butter text-berry">
               <Star className="size-6 fill-sun text-sun" aria-hidden="true" />
             </span>
-            <span>Cada estrella suma 10 puntos. ¡Busca las filas y los arcos!</span>
+            <span>Cada estrella suma 10 puntos. El imán recoge estrellas de todos los carriles durante 8 segundos. El escudo te salva de un golpe.</span>
           </li>
           <li className="flex items-center gap-3 rounded-2xl bg-white/80 p-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blush-soft text-berry">
               <Info className="size-6" aria-hidden="true" />
             </span>
-            <span>Los bancos y las macetas no se saltan: esquívalos cambiando de carril.</span>
+            <span>Esquiva bancos, macetas y buses. ¡Las rampas naranjas te llevan a las estrellas del techo!</span>
           </li>
         </ul>
 
         <p className="mt-3 text-center text-xs font-bold text-ink-soft">
-          Con teclado: flechas o W A S D. Pausa con Esc.
+          Con teclado: flechas o W A S D. Abajo para agacharte. Pausa con Esc.
         </p>
+        <div className="mt-3 flex items-center justify-between gap-2 border-t border-blush pt-2 text-xs text-ink-soft">
+          <span>Versión {APP_VERSION}</span>
+          <button type="button" disabled={checking} onClick={() => { onClose(); void checkForUpdate() }}
+            className="inline-flex min-h-11 items-center gap-1 rounded-xl bg-white px-3 text-berry">
+            <RefreshCw size={15}/>Buscar actualizaciones
+          </button>
+        </div>
 
         <button
           type="button"

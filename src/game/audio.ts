@@ -6,7 +6,6 @@ type AudioContextCtor = typeof AudioContext
 const STAR_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21] as const
 
 const MUSIC_STEP_SECONDS = 0.21
-const MUSIC_LOOKAHEAD_SECONDS = 0.24
 
 /** One cheerful 32-step melody (four bars in C major pentatonic). 0 = rest. */
 const MELODY: readonly number[] = [
@@ -29,9 +28,8 @@ class GameAudio {
   private enabled = true
   private unlocked = false
   private musicDesired = false
-  private musicTimer: number | null = null
-  private musicNextTime = 0
-  private musicStep = 0
+  private music: AudioBufferSourceNode | null = null
+  private melody: AudioBuffer | null = null
 
   private ensureContext(): AudioContext | null {
     if (this.ctx) return this.ctx
@@ -57,10 +55,10 @@ class GameAudio {
     const ctx = this.ensureContext()
     if (!ctx) return
     this.unlocked = true
-    if (ctx.state === 'suspended') {
+    if (ctx.state !== 'running') {
       void ctx.resume().catch(() => undefined)
     }
-    if (this.musicDesired) this.ensureMusicTimer()
+    if (this.musicDesired) this.playLoop()
   }
 
   setEnabled(enabled: boolean): void {
@@ -68,63 +66,53 @@ class GameAudio {
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(enabled ? 0.9 : 0, this.ctx.currentTime, 0.02)
     }
-    if (!enabled) this.clearMusicTimer()
-    else if (this.musicDesired) this.ensureMusicTimer()
+    if (!enabled) this.stopLoop()
+    else if (this.musicDesired) this.playLoop()
   }
 
   // -------------------------------------------------------------------- music
 
   startMusic(): void {
     this.musicDesired = true
-    this.ensureMusicTimer()
+    this.playLoop()
   }
 
   stopMusic(): void {
     this.musicDesired = false
-    this.clearMusicTimer()
+    this.stopLoop()
   }
 
-  private ensureMusicTimer(): void {
-    if (!this.musicDesired || !this.enabled || !this.unlocked || !this.ctx) return
-    if (this.musicTimer !== null) return
-    this.musicNextTime = this.ctx.currentTime + 0.08
-    this.musicStep = 0
-    this.musicTimer = window.setInterval(() => this.scheduleMusic(), 80)
-    this.scheduleMusic()
-  }
-
-  private clearMusicTimer(): void {
-    if (this.musicTimer !== null) {
-      window.clearInterval(this.musicTimer)
-      this.musicTimer = null
-    }
-  }
-
-  private scheduleMusic(): void {
-    const ctx = this.ctx
-    if (!ctx || !this.enabled || !this.musicDesired) return
-    if (ctx.state !== 'running') return
-
-    if (this.musicNextTime < ctx.currentTime - 0.5) {
-      // The tab was asleep or suspended; restart the loop from now.
-      this.musicNextTime = ctx.currentTime + 0.06
-    }
-
-    while (this.musicNextTime < ctx.currentTime + MUSIC_LOOKAHEAD_SECONDS) {
-      const step = this.musicStep % MELODY.length
-      const note = MELODY[step] ?? 0
-      if (note > 0) {
-        this.tone(note, this.musicNextTime, MUSIC_STEP_SECONDS * 0.92, 'triangle', 0.032)
+  private playLoop(): void {
+    if (!this.musicDesired || !this.enabled || !this.unlocked || !this.ctx || !this.master || this.music) return
+    // The audio thread loops the synthesised phrase; hidden tabs throttle JS timers.
+    if (!this.melody) {
+      const rate = 22050
+      const length = Math.round(rate * MUSIC_STEP_SECONDS * MELODY.length)
+      this.melody = this.ctx.createBuffer(1, length, rate)
+      const samples = this.melody.getChannelData(0)
+      for (let i = 0; i < length; i++) {
+        const time = i / rate
+        const step = Math.floor(time / MUSIC_STEP_SECONDS)
+        const note = MELODY[step] ?? 0
+        const t = time - step * MUSIC_STEP_SECONDS
+        const env = Math.min(1, t * 100) * Math.max(0, 1 - t / (MUSIC_STEP_SECONDS * 0.96)) ** 2
+        const bassT = time % (4 * MUSIC_STEP_SECONDS)
+        const bass = (BASS_ROOTS[Math.floor(step / 8)] ?? 0) * (step % 8 >= 4 ? 1.5 : 1)
+        samples[i] = 0.037 * env * Math.sin(2 * Math.PI * note * t) +
+          0.05 * Math.min(1, bassT * 80) * Math.max(0, 1 - bassT / 0.4) ** 2 * Math.sin(2 * Math.PI * bass * bassT)
       }
-      if (step % 4 === 0) {
-        const bar = Math.floor(step / 8) % BASS_ROOTS.length
-        const root = BASS_ROOTS[bar] ?? 130.81
-        const fifth = step % 8 === 4
-        this.tone(fifth ? root * 1.5 : root, this.musicNextTime, MUSIC_STEP_SECONDS * 1.6, 'sine', 0.05)
-      }
-      this.musicNextTime += MUSIC_STEP_SECONDS
-      this.musicStep = (this.musicStep + 1) % MELODY.length
     }
+    this.music = this.ctx.createBufferSource()
+    this.music.buffer = this.melody
+    this.music.loop = true
+    this.music.connect(this.master)
+    this.music.start()
+  }
+
+  private stopLoop(): void {
+    this.music?.stop()
+    this.music?.disconnect()
+    this.music = null
   }
 
   // -------------------------------------------------------------------- sfx

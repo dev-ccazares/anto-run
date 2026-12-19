@@ -1,5 +1,6 @@
 import { GAME } from './constants'
 import type {
+  Avatar,
   Collectible,
   DecorItem,
   EngineState,
@@ -124,11 +125,13 @@ export function drawScene(
   ctx: CanvasRenderingContext2D,
   view: Viewport,
   state: EngineState,
+  avatar: Avatar,
 ): void {
   const cam = computeCamera(view.width, view.height, state.mode === 'attract')
 
   ctx.save()
   drawSky(ctx, cam, state.clock)
+  drawCity(ctx, cam, state.distance)
   drawHills(ctx, cam)
   drawGround(ctx, cam)
   drawGrassStreaks(ctx, cam, state.distance)
@@ -151,10 +154,30 @@ export function drawScene(
     items.push({ z: spark.z, draw: () => drawSpark(ctx, cam, spark, state.clock) })
   }
 
+  if (state.mode !== 'attract') {
+    const z = state.mode === 'over' ? 0.6 : 2.6 + Math.min(1.5, state.elapsed / 6)
+    items.push({ z, draw: () => {
+      const p = project(cam, state.followerX * 0.85 - 0.32, z)
+      groundShadow(ctx, p.x, p.y, p.k * 0.3, p.k * 0.08)
+      ctx.save()
+      ctx.translate(p.x, p.y - Math.abs(Math.sin(state.player.runPhase)) * p.k * 0.04)
+      ctx.lineCap = 'round'
+      drawRunnerLegs(ctx, p.k, true, Math.cos(state.player.runPhase))
+      drawRunnerBody(ctx, p.k, 'ranger')
+      drawRunnerArms(ctx, p.k, true, Math.cos(state.player.runPhase), '#397756')
+      drawRunnerHead(ctx, p.k, { grounded: true, over: false }, 'boy')
+      ctx.fillStyle = '#52683f'
+      roundedPath(ctx, -0.21*p.k, -1.49*p.k, 0.42*p.k, 0.28*p.k, 0.07*p.k)
+      ctx.fill()
+      ellipsePath(ctx, 0, -1.26*p.k, 0.35*p.k, 0.065*p.k)
+      ctx.fill()
+      ctx.restore()
+    } })
+  }
   items.sort((a, b) => b.z - a.z)
   for (const item of items) item.draw()
 
-  drawPlayer(ctx, cam, state)
+  drawPlayer(ctx, cam, state, avatar)
   drawSoftVignette(ctx, cam)
   ctx.restore()
 }
@@ -201,6 +224,22 @@ function drawSky(ctx: CanvasRenderingContext2D, cam: Camera, clock: number): voi
     ctx.fill()
     ellipsePath(ctx, x + r * 0.12, y - r * 0.34, r * 0.7, r * 0.5)
     ctx.fill()
+  }
+}
+
+function drawCity(ctx: CanvasRenderingContext2D, cam: Camera, distance: number): void {
+  const unit = Math.min(cam.width / 12, cam.height / 15)
+  const drift = Math.sin(distance / 90) * unit * 0.3
+  for (let i = -1; i < cam.width / unit + 1; i++) {
+    const x = i * unit + drift
+    const h = (1.15 + 1.25 * Math.abs(Math.sin(i * 2.41))) * unit
+    const y = cam.horizonY - h
+    ctx.fillStyle = ['#b7c5df', '#ccbcd7', '#a8cbce'][Math.abs(i) % 3] ?? '#b7c5df'
+    ctx.fillRect(x, y, unit * 0.88, h)
+    ctx.fillStyle = 'rgba(255,250,230,.66)'
+    for (let row = 0.2; row < h / unit; row += 0.39) {
+      for (const col of [0.16, 0.5]) ctx.fillRect(x + unit * col, y + unit * row, unit * 0.16, unit * 0.15)
+    }
   }
 }
 
@@ -322,11 +361,19 @@ function drawTrack(ctx: CanvasRenderingContext2D, cam: Camera, distance: number)
   ctx.fill()
 
   const path = ctx.createLinearGradient(0, cam.horizonY, 0, cam.height)
-  path.addColorStop(0, '#fff7ef')
-  path.addColorStop(1, '#ffe5d2')
+  path.addColorStop(0, '#e8dfe4')
+  path.addColorStop(1, '#c0afbf')
   ctx.fillStyle = path
   corridorPath(ctx, cam, 1.7)
   ctx.fill()
+  for (const lane of [-1, 0, 1]) {
+    ctx.fillStyle = '#aa9ba9'
+    for (let z = -(distance % 1.7) - 1.7; z < 32; z += 1.7) groundQuad(ctx, cam, lane, 0.32, z, z + 0.11)
+    for (const edge of [-0.24, 0.24]) {
+      ctx.fillStyle = '#f3e6ed'
+      groundQuad(ctx, cam, lane + edge, 0.021, -3, 160)
+    }
+  }
 
   // Soft band of light down the middle of the path.
   const sheen = ctx.createLinearGradient(cam.cx - cam.laneSpread * 0.6, 0, cam.cx + cam.laneSpread * 0.6, 0)
@@ -587,16 +634,86 @@ function drawLamp(ctx: CanvasRenderingContext2D, x: number, y: number, k: number
 
 // ---------------------------------------------------------------- obstacles
 
+function drawBus(ctx: CanvasRenderingContext2D, cam: Camera, bus: Obstacle): void {
+  const { lane, z } = bus
+  const h = GAME.roofHeight, length = GAME.busLength
+  const near = Math.max(z, -2.8)
+  if (z + length < near) return
+  type Corner = [x: number, depth: number, height: number]
+  const face = (color: string, corners: Corner[]) => {
+    ctx.beginPath()
+    corners.forEach(([x, depth, height], i) => {
+      const p = project(cam, lane + x, depth, height)
+      if (i === 0) ctx.moveTo(p.x, p.y)
+      else ctx.lineTo(p.x, p.y)
+    })
+    ctx.closePath()
+    ctx.fillStyle = color
+    ctx.fill()
+  }
+  const far = z + length, w = 0.44
+  const side = lane > 0 ? -w : w
+  face('#367283', [[side,near,0.15],[side,far,0.15],[side,far,h],[side,near,h]])
+  for (let d = z + 0.2; d + 0.75 < far; d += 1.05) {
+    if (d < near) continue
+    face('#b8e5ed', [[side,d,0.72],[side,d+0.75,0.72],[side,d+0.75,1.25],[side,d,1.25]])
+  }
+  face('#a9e2d1', [[-w,near,h],[w,near,h],[w,far,h],[-w,far,h]])
+  if (near === z) {
+    const p = project(cam, lane, z), k = p.k
+    const rect = (x: number, y: number, width: number, height: number, color: string) => {
+      roundedPath(ctx, p.x+x*k, p.y-y*k, width*k, height*k, k*0.05)
+      ctx.fillStyle = color
+      ctx.fill()
+    }
+    rect(-0.38,0.28,0.16,0.28,'#503e55')
+    rect(0.22,0.28,0.16,0.28,'#503e55')
+    rect(-w,h,2*w,h-0.12,'#46a197')
+    rect(-0.37,1.28,0.74,0.55,'#335769')
+    rect(-0.32,1.22,0.27,0.41,'#92c8dc')
+    rect(0.02,1.22,0.29,0.41,'#92c8dc')
+    rect(-0.36,0.49,0.16,0.13,'#ffeb9b')
+    rect(0.2,0.49,0.16,0.13,'#ffeb9b')
+  }
+  if (bus.kind !== 'rampBus' || z < -2.8) return
+  const tip = Math.max(-2.8, z - GAME.rampLength)
+  const rise = (depth: number) => h * (1 - (z - depth) / GAME.rampLength)
+  face('#f3ae58', [[-w,tip,rise(tip)],[w,tip,rise(tip)],[w,z,h],[-w,z,h]])
+  for (let d = z - 1; d > tip + 0.3; d -= 1.35) {
+    face('#fff3cf', [[-0.33,d-0.3,rise(d-0.3)],[0,d+0.35,rise(d+0.35)],[0.33,d-0.3,rise(d-0.3)],[0,d,rise(d)]])
+  }
+}
+
 function drawObstacle(
   ctx: CanvasRenderingContext2D,
   cam: Camera,
   obstacle: Obstacle,
 ): void {
+  if (obstacle.kind === 'bus' || obstacle.kind === 'rampBus') {
+    drawBus(ctx, cam, obstacle)
+    return
+  }
   const p = project(cam, obstacle.lane, obstacle.z)
   const k = p.k
   if (k < 0.5) return
   groundShadow(ctx, p.x, p.y + 0.02 * k, 0.43 * k, 0.115 * k, 0.2)
   switch (obstacle.kind) {
+    case 'banner':
+      ctx.fillStyle = '#aa7956'
+      for (const side of [-1, 1]) ctx.fillRect(p.x + side * 0.44*k - 0.025*k, p.y - 1.35*k, 0.05*k, 1.35*k)
+      ctx.fillStyle = '#a33270'
+      ctx.fillRect(p.x - 0.46*k, p.y - 1.36*k, 0.92*k, 0.12*k)
+      for (let i = 0; i < 3; i++) {
+        const x = p.x + (i - 1) * 0.27*k
+        ctx.fillStyle = i === 1 ? '#ffd24a' : '#f48eaa'
+        ctx.beginPath()
+        ctx.moveTo(x - 0.14*k, p.y - 1.25*k)
+        ctx.lineTo(x + 0.14*k, p.y - 1.25*k)
+        ctx.lineTo(x, p.y - 0.84*k)
+        ctx.closePath()
+        ctx.fill()
+      }
+      break
     case 'puddle':
       drawPuddle(ctx, p.x, p.y, k)
       break
@@ -812,6 +929,37 @@ function drawCollectible(
   const p = project(cam, star.lane, star.z, star.y + bob)
   const k = p.k
   if (k < 0.4) return
+  if (star.power) {
+    const r = k * 0.31
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.scale(r, r)
+    circlePath(ctx, 0, 0, 1)
+    ctx.fillStyle = star.power === 'shield' ? '#2b806a' : '#a33270'
+    ctx.fill()
+    ctx.strokeStyle = '#fff4ed'
+    ctx.lineWidth = 0.08
+    ctx.stroke()
+    ctx.beginPath()
+    if (star.power === 'shield') {
+      ctx.moveTo(0, -0.63)
+      ctx.lineTo(0.54, -0.4)
+      ctx.quadraticCurveTo(0.58, 0.36, 0, 0.65)
+      ctx.quadraticCurveTo(-0.58, 0.36, -0.54, -0.4)
+      ctx.closePath()
+      ctx.fillStyle = '#bcebc9'
+      ctx.fill()
+    } else {
+      ctx.moveTo(-0.42, -0.48)
+      ctx.lineTo(-0.42, 0.03)
+      ctx.arc(0, 0.03, 0.42, Math.PI, 0, true)
+      ctx.lineTo(0.42, -0.48)
+      ctx.lineWidth = 0.3
+      ctx.stroke()
+    }
+    ctx.restore()
+    return
+  }
 
   const r = 0.2 * k
   const squash = 0.62 + 0.38 * Math.abs(Math.cos(clock * 2.6 + star.id * 0.7))
@@ -870,11 +1018,12 @@ function drawPlayer(
   ctx: CanvasRenderingContext2D,
   cam: Camera,
   state: EngineState,
+  avatar: Avatar,
 ): void {
   const player = state.player
   const p = project(cam, player.visualX, 0)
   const k = cam.laneSpread
-  const jump = Math.max(0, player.jumpY)
+  const jump = Math.max(0, player.jumpY + player.floorY)
   const grounded = !player.airborne
   const phase = player.runPhase
   const swinging = Math.sin(phase)
@@ -896,14 +1045,35 @@ function drawPlayer(
 
   ctx.save()
   ctx.translate(p.x, p.y - jump * k - bounce)
+  if (player.duckTime > 0) ctx.scale(1.14, 0.52)
+  if (player.shield || player.magnetTime > 0) {
+    ellipsePath(ctx, 0, -0.69*k, 0.51*k, 0.82*k)
+    ctx.fillStyle = player.shield ? 'rgba(98,211,171,0.23)' : 'rgba(244,142,170,0.23)'
+    ctx.fill()
+    ctx.strokeStyle = player.shield ? '#42b992' : '#cd5298'
+    ctx.lineWidth = 0.035*k
+    ctx.stroke()
+  }
   ctx.rotate(lean)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
 
   drawRunnerLegs(ctx, k, grounded, swinging)
-  drawRunnerBody(ctx, k)
-  drawRunnerArms(ctx, k, grounded, swinging)
-  drawRunnerHead(ctx, k, { grounded, over })
+  drawRunnerBody(ctx, k, avatar)
+  drawRunnerArms(ctx, k, grounded, swinging, avatar === 'girl' ? '#f48eaa' : '#5197cc')
+  drawRunnerHead(ctx, k, { grounded, over }, avatar)
+  if (state.mode === 'run') {
+    // From behind, the satchel and hair read clearly against the approaching traffic.
+    ctx.fillStyle = '#6b4130'
+    ellipsePath(ctx, 0, -1.07*k, 0.25*k, 0.26*k)
+    ctx.fill()
+    ctx.fillStyle = avatar === 'boy' ? '#337c92' : '#ae4978'
+    roundedPath(ctx, -0.16*k, -0.8*k, 0.32*k, 0.39*k, 0.09*k)
+    ctx.fill()
+    starPath(ctx, 0, -0.60*k, 0.078*k, 0.038*k)
+    ctx.fillStyle = '#ffdf85'
+    ctx.fill()
+  }
 
   ctx.restore()
 }
@@ -940,7 +1110,7 @@ function drawRunnerLegs(
   drawLeg(1)
 }
 
-function drawRunnerBody(ctx: CanvasRenderingContext2D, s: number): void {
+function drawRunnerBody(ctx: CanvasRenderingContext2D, s: number, style: Avatar | 'ranger'): void {
   // Shorts.
   ctx.fillStyle = '#8f7fe6'
   roundedPath(ctx, -0.2 * s, -0.44 * s, 0.4 * s, 0.17 * s, 0.075 * s)
@@ -948,8 +1118,8 @@ function drawRunnerBody(ctx: CanvasRenderingContext2D, s: number): void {
 
   // Shirt.
   const shirt = ctx.createLinearGradient(0, -0.82 * s, 0, -0.36 * s)
-  shirt.addColorStop(0, '#f9a3bc')
-  shirt.addColorStop(1, '#ef7f9d')
+  shirt.addColorStop(0, style === 'girl' ? '#f9a3bc' : style === 'boy' ? '#88c4ea' : '#79a982')
+  shirt.addColorStop(1, style === 'girl' ? '#ef7f9d' : style === 'boy' ? '#4583bc' : '#397756')
   roundedPath(ctx, -0.215 * s, -0.83 * s, 0.43 * s, 0.46 * s, 0.15 * s)
   ctx.fillStyle = shirt
   ctx.fill()
@@ -970,6 +1140,7 @@ function drawRunnerArms(
   s: number,
   grounded: boolean,
   swinging: number,
+  sleeve: string,
 ): void {
   const drawArm = (side: -1 | 1) => {
     const shoulderX = side * 0.185 * s
@@ -994,7 +1165,7 @@ function drawRunnerArms(
     ctx.fill()
 
     // Sleeve cap.
-    ctx.fillStyle = '#f48eaa'
+    ctx.fillStyle = sleeve
     circlePath(ctx, shoulderX, shoulderY + 0.01 * s, 0.088 * s)
     ctx.fill()
   }
@@ -1006,6 +1177,7 @@ function drawRunnerHead(
   ctx: CanvasRenderingContext2D,
   s: number,
   pose: { grounded: boolean; over: boolean },
+  avatar: Avatar,
 ): void {
   const headY = -1.05 * s
   const hairColor = '#6b4130'
@@ -1023,7 +1195,7 @@ function drawRunnerHead(
   ctx.fill()
 
   // Buns and ties.
-  for (const side of [-1, 1] as const) {
+  if (avatar === 'girl') for (const side of [-1, 1] as const) {
     ctx.fillStyle = hairColor
     circlePath(ctx, side * 0.24 * s, headY - 0.24 * s, 0.118 * s)
     ctx.fill()
