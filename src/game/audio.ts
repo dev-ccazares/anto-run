@@ -59,10 +59,26 @@ class GameAudio {
     const ctx = this.ensureContext()
     if (!ctx) return
     this.unlocked = true
-    if (ctx.state !== 'running') {
-      void ctx.resume().catch(() => undefined)
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        if (this.musicDesired) this.playLoop()
+      }).catch(() => undefined)
+    } else if (ctx.state === 'running') {
+      if (this.musicDesired) this.playLoop()
     }
-    if (this.musicDesired) this.playLoop()
+  }
+
+  /** Force create context and unlock - call on any user interaction */
+  forceUnlock(): void {
+    if (this.unlocked && this.ctx?.state === 'running') return
+    const ctx = this.ensureContext()
+    if (!ctx) return
+    this.unlocked = true
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        if (this.musicDesired) this.playLoop()
+      }).catch(() => undefined)
+    }
   }
 
   setEnabled(enabled: boolean): void {

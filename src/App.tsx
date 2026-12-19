@@ -45,12 +45,16 @@ export default function App() {
 
   useEffect(() => {
     // Browsers only allow audio after a real gesture; unlock on the first one.
-    const unlock = () => gameAudio.unlock()
+    const unlock = () => gameAudio.forceUnlock()
     window.addEventListener('pointerdown', unlock, { capture: true, passive: true })
     window.addEventListener('keydown', unlock, { capture: true })
+    window.addEventListener('click', unlock, { capture: true, passive: true })
+    window.addEventListener('touchstart', unlock, { capture: true, passive: true })
     return () => {
       window.removeEventListener('pointerdown', unlock, { capture: true })
       window.removeEventListener('keydown', unlock, { capture: true })
+      window.removeEventListener('click', unlock, { capture: true })
+      window.removeEventListener('touchstart', unlock, { capture: true })
     }
   }, [])
 

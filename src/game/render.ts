@@ -1645,11 +1645,13 @@ function drawPlayer(
   ctx.translate(p.x, p.y - jump * k - bounce)
   if (player.duckTime > 0) ctx.scale(1.14, 0.52)
   if (player.shield || player.magnetTime > 0) {
-    ellipsePath(ctx, 0, -0.69*k, 0.51*k, 0.82*k)
-    ctx.fillStyle = player.shield ? 'rgba(98,211,171,0.23)' : 'rgba(244,142,170,0.23)'
+    // Smaller, less intrusive shield/magnet aura
+    const auraScale = 1 + Math.sin(state.clock * 8) * 0.08
+    ellipsePath(ctx, 0, -0.75*k, 0.38*k * auraScale, 0.55*k * auraScale)
+    ctx.fillStyle = player.shield ? 'rgba(98,211,171,0.15)' : 'rgba(244,142,170,0.15)'
     ctx.fill()
     ctx.strokeStyle = player.shield ? '#42b992' : '#cd5298'
-    ctx.lineWidth = 0.035*k
+    ctx.lineWidth = Math.max(1, 0.025*k)
     ctx.stroke()
   }
   ctx.rotate(lean)
