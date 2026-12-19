@@ -1,8 +1,8 @@
 export type Lane = -1 | 0 | 1
 export const LANES: readonly Lane[] = [-1, 0, 1]
 
-export type JumpableKind = 'puddle' | 'cone'
-export type TallKind = 'bench' | 'planter'
+export type JumpableKind = 'puddle' | 'cone' | 'balloon'
+export type TallKind = 'bench' | 'planter' | 'kiosk'
 export type ObstacleKind = JumpableKind | TallKind | 'banner' | 'bus' | 'rampBus'
 export type Avatar = 'girl' | 'boy'
 export type Power = 'shield' | 'magnet'
@@ -19,6 +19,7 @@ export type SoundCue =
   | 'start'
   | 'record'
   | 'click'
+  | 'heartBack'
 
 export type EngineMode = 'attract' | 'run' | 'over'
 

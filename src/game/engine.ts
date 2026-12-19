@@ -42,10 +42,11 @@ export class RunnerEngine {
   private lastHudStars = -1
   private hudCooldown = 0
   private starChain = 0
-  private rowNumber = 0
   private starChainTimer = 0
+  private rowNumber = 0
   private attractTimer = 1
   private decorCountdown = 0
+  private distanceAtLastHeart = 0
 
   constructor(seed: number = randomSeed()) {
     this.rng = createRng(seed)
@@ -138,6 +139,7 @@ export class RunnerEngine {
     Object.assign(state.player, makePlayer())
     state.followerX = 0
     this.rowNumber = 0
+    this.distanceAtLastHeart = 0
 
     this.nextSpawnAt = GAME.firstSpawnDistance
     this.starChain = 0
@@ -231,10 +233,20 @@ export class RunnerEngine {
     player.runPhase += move * 1.15
 
     this.starChainTimer -= dt
-    if (this.starChainTimer <= 0) this.starChain = 0
+    if (this.starChainTimer <= 0) {
+      if (this.starChain > 0) this.resetStarChain()
+    }
 
     this.updateJump(dt, 'land')
     this.updateVisualX(dt)
+
+    // Recover a heart when far enough ahead and not at max.
+    const gained = Math.floor((state.distance - this.distanceAtLastHeart) / GAME.heartRecoveryDistance)
+    if (gained > 0 && player.stumbles > 0) {
+      player.stumbles = Math.max(0, player.stumbles - gained)
+      this.distanceAtLastHeart += gained * GAME.heartRecoveryDistance
+      if (player.stumbles < GAME.maxStumbles) this.cue('heartBack')
+    }
 
     while (state.distance >= this.nextSpawnAt) {
       const difficulty = Math.min(1, state.distance / GAME.difficultyDistance)
@@ -380,11 +392,32 @@ export class RunnerEngine {
         continue
       }
       state.collectedStars += 1
-      this.starChainTimer = 1.1
-      this.cue('star', this.starChain)
+      this.starChainTimer = GAME.starChainWindow
+      const chainValue = this.starChain + Math.floor(this.starChain / GAME.starChainOctaves) * 12
+      this.cue('star', chainValue)
       this.starChain += 1
       this.createStarSparks(star)
     }
+  }
+
+  getFollowerZ(): number {
+    const caught = this.state.mode === 'over'
+    if (caught) return GAME.followerCatchZ
+    return GAME.followerStartZ + this.state.player.stumbles * GAME.followerStumbleStep
+  }
+
+  getFollowerX(): number {
+    const caught = this.state.mode === 'over'
+    return caught ? this.state.player.visualX - 0.30 : this.state.followerX * 0.88 - 0.34
+  }
+
+  getStarChain(): number {
+    return this.starChain
+  }
+
+  resetStarChain(): void {
+    this.starChain = 0
+    this.starChainTimer = 0
   }
 
   private crash(obstacle: Obstacle): void {

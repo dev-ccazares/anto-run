@@ -13,6 +13,8 @@ const CRASH_LINES: Record<ObstacleKind, string> = {
   cone: '¡Ese cono te sorprendió!',
   bench: '¡Cuidado con el banco!',
   planter: '¡Esa maceta no se salta!',
+  balloon: '¡El globo se te escapó!',
+  kiosk: '¡Cuidado con el kiosco!',
 }
 
 export function GameOverModal() {

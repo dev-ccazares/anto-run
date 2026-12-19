@@ -344,7 +344,8 @@ describe('RunnerEngine obstacles and stars', () => {
     expect(engine.state.collectibles).toHaveLength(0)
     expect(engine.state.score).toBe(Math.floor(engine.state.distance) + 30)
     const starCues = cues.filter((entry) => entry.cue === 'star')
-    expect(starCues.map((entry) => entry.value)).toEqual([0, 1, 2])
+    // With octave progression: 0, 1, then 2+12=14
+    expect(starCues.map((entry) => entry.value)).toEqual([0, 1, 14])
     expect(engine.state.sparks.length).toBeGreaterThan(0)
   })
 

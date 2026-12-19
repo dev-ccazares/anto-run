@@ -17,6 +17,11 @@ export const GAME = {
   duckSeconds: 0.85,
   maxStumbles: 3,
   stumbleRecovery: 0.75,
+  stumbleRecoveryInterval: 10,
+  heartRecoveryDistance: 120,
+  followerStartZ: -2.4,
+  followerStumbleStep: 0.52,
+  followerCatchZ: -0.3,
   magnetSeconds: 8,
   roofHeight: 1.48,
   busLength: 7,
@@ -37,6 +42,8 @@ export const GAME = {
   starReach: 0.62,
   groundStarHeight: 0.62,
   starPoints: 10,
+  starChainWindow: 1.1,
+  starChainOctaves: 2,
   decorStepSeconds: 0.42,
   /** Space between stars in a straight line. */
   starLineGap: 1.3,
@@ -57,9 +64,11 @@ export interface ObstacleInfo {
 }
 
 export const OBSTACLE_INFO: Record<ObstacleKind, ObstacleInfo> = {
-  banner: { jumpable: false, clearance: Infinity, label: 'banderín' },
+  banner: { jumpable: false, clearance: Infinity, label: 'barra baja' },
   bus: { jumpable: false, clearance: Infinity, label: 'bus' },
   rampBus: { jumpable: false, clearance: Infinity, label: 'bus con rampa' },
+  balloon: { jumpable: true, clearance: 0.55, label: 'globo' },
+  kiosk: { jumpable: false, clearance: Number.POSITIVE_INFINITY, label: 'kiosco' },
   puddle: { jumpable: true, clearance: 0.26, label: 'charco' },
   cone: { jumpable: true, clearance: 0.4, label: 'cono' },
   bench: { jumpable: false, clearance: Number.POSITIVE_INFINITY, label: 'banco' },

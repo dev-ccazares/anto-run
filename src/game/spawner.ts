@@ -25,8 +25,8 @@ export interface RowSpec {
   stars: StarSpec[]
 }
 
-const JUMPABLE_KINDS: readonly JumpableKind[] = ['puddle', 'cone']
-const TALL_KINDS: readonly TallKind[] = ['bench', 'planter']
+const JUMPABLE_KINDS: readonly JumpableKind[] = ['puddle', 'cone', 'balloon']
+const TALL_KINDS: readonly TallKind[] = ['bench', 'planter', 'kiosk']
 
 function pick<T>(rng: Rng, list: readonly T[]): T {
   const index = Math.min(list.length - 1, Math.floor(rng() * list.length))
@@ -99,9 +99,9 @@ export function generateRow(rng: Rng, difficulty: number, spawnZ: number, rowNum
   if (roll < starRowChance + doubleChance) {
     const [blockA, blockB, free] = shuffled(rng, LANES) as [Lane, Lane, Lane]
     const kindA: ObstacleKind =
-      rng() < 0.45 ? pick(rng, TALL_KINDS) : pick(rng, JUMPABLE_KINDS)
+      rng() < 0.4 ? pick(rng, TALL_KINDS) : pick(rng, JUMPABLE_KINDS)
     const kindB: ObstacleKind =
-      rng() < 0.45 ? pick(rng, TALL_KINDS) : pick(rng, JUMPABLE_KINDS)
+      rng() < 0.4 ? pick(rng, TALL_KINDS) : pick(rng, JUMPABLE_KINDS)
     const obstacles: ObstacleSpec[] = [
       { kind: kindA, lane: blockA, z: spawnZ },
       { kind: kindB, lane: blockB, z: spawnZ },
@@ -125,7 +125,7 @@ export function generateRow(rng: Rng, difficulty: number, spawnZ: number, rowNum
     return { obstacles: [{ kind, lane, z: spawnZ }], stars }
   }
 
-  const kind = rng() < 0.5 ? 'banner' : pick(rng, TALL_KINDS)
+  const kind = rng() < 0.45 ? 'banner' : pick(rng, TALL_KINDS)
   const freeLanes = LANES.filter((candidate) => candidate !== lane)
   const stars =
     rng() < 0.55

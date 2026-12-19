@@ -5,18 +5,21 @@ type AudioContextCtor = typeof AudioContext
 /** Major pentatonic steps used for the rising star chime. */
 const STAR_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21] as const
 
-const MUSIC_STEP_SECONDS = 0.21
+const MUSIC_STEP_SECONDS = 0.25
 
-/** One cheerful 32-step melody (four bars in C major pentatonic). 0 = rest. */
+/** One cheerful 32-step melody (four bars in C major pentatonic, upbeat tempo). 0 = rest. */
 const MELODY: readonly number[] = [
-  523.25, 659.25, 783.99, 659.25, 880, 783.99, 659.25, 0,
-  587.33, 659.25, 783.99, 880, 783.99, 659.25, 587.33, 0,
   523.25, 659.25, 783.99, 880, 1046.5, 880, 783.99, 659.25,
-  587.33, 659.25, 587.33, 523.25, 440, 523.25, 659.25, 783.99,
+  523.25, 783.99, 880, 1046.5, 1174.7, 1046.5, 880, 783.99,
+  587.33, 783.99, 880, 1046.5, 1174.7, 1046.5, 880, 783.99,
+  523.25, 659.25, 783.99, 880, 987.8, 880, 783.99, 659.25,
 ]
 
 /** Bass roots for the four bars: C, A, F, G. */
 const BASS_ROOTS: readonly number[] = [130.81, 110, 87.31, 98]
+
+/** Rising arpeggio for heart recovery. */
+const HEART_BACK_NOTES: readonly number[] = [523.25, 659.25, 783.99, 1046.5]
 
 /**
  * Tiny synthesised sound engine built on WebAudio, so the game ships without
@@ -169,6 +172,11 @@ class GameAudio {
         break
       case 'click':
         this.tone(660, now, 0.05, 'sine', 0.05, 520)
+        break
+      case 'heartBack':
+        HEART_BACK_NOTES.forEach((freq, index) => {
+          this.tone(freq, now + index * 0.07, 0.18, 'triangle', 0.08)
+        })
         break
     }
   }

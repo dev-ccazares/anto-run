@@ -147,7 +147,7 @@ export function drawScene(
     items.push({ z: decor.z, draw: () => drawDecor(ctx, cam, decor, state.clock) })
   }
   for (const obstacle of state.obstacles) {
-    items.push({ z: obstacle.z, draw: () => drawObstacle(ctx, cam, obstacle) })
+    items.push({ z: obstacle.z, draw: () => drawObstacle(ctx, cam, obstacle, state.clock) })
   }
   for (const star of state.collectibles) {
     if (star.collected) continue
@@ -167,10 +167,9 @@ export function drawScene(
 }
 
 function drawFollower(ctx: CanvasRenderingContext2D, cam: Camera, state: EngineState): void {
-  // Player z = 0. The ranger trails between the runner and the camera (z = -6).
   const caught = state.mode === 'over'
-  const z = caught ? -0.48 : -1.96 + state.player.stumbles * 0.42
-  const x = caught ? state.player.visualX - 0.30 : state.followerX * 0.76 - 0.38
+  const z = caught ? GAME.followerCatchZ : GAME.followerStartZ + state.player.stumbles * GAME.followerStumbleStep
+  const x = caught ? state.player.visualX - 0.30 : state.followerX * 0.88 - 0.34
   const p = project(cam, x, z)
   const k = p.k
   const swing = Math.cos(state.player.runPhase)
@@ -708,6 +707,7 @@ function drawObstacle(
   ctx: CanvasRenderingContext2D,
   cam: Camera,
   obstacle: Obstacle,
+  clock: number,
 ): void {
   if (obstacle.kind === 'bus' || obstacle.kind === 'rampBus') {
     drawBus(ctx, cam, obstacle)
@@ -749,6 +749,12 @@ function drawObstacle(
       break
     case 'planter':
       drawPlanter(ctx, p.x, p.y, k, cam.colors)
+      break
+    case 'balloon':
+      drawBalloon(ctx, p.x, p.y, k, clock)
+      break
+    case 'kiosk':
+      drawKiosk(ctx, p.x, p.y, k, cam.colors)
       break
   }
 }
@@ -939,6 +945,79 @@ function drawPlanter(ctx: CanvasRenderingContext2D, x: number, y: number, k: num
   ctx.lineTo(x + 0.092 * k, y - 0.25 * k)
   ctx.closePath()
   ctx.fill()
+}
+
+function drawBalloon(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, clock: number): void {
+  const bob = Math.sin(clock * 2) * 0.07 * k
+  const cx = x
+  const cy = y - 1.2 * k + bob
+  const r = 0.38 * k
+  // String.
+  ctx.strokeStyle = '#888'
+  ctx.lineWidth = Math.max(1, 0.012 * k)
+  ctx.beginPath()
+  ctx.moveTo(cx, cy + r)
+  ctx.lineTo(cx, cy + r + 0.9 * k)
+  ctx.stroke()
+  // Balloon body.
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+  grad.addColorStop(0, '#ff6b9d')
+  grad.addColorStop(0.6, '#e84a80')
+  grad.addColorStop(1, '#c03765')
+  ctx.fillStyle = grad
+  ctx.beginPath()
+  ctx.moveTo(cx, cy + r)
+  ctx.quadraticCurveTo(cx - r, cy + r * 0.4, cx - r * 0.85, cy - r * 0.3)
+  ctx.quadraticCurveTo(cx - r * 0.6, cy - r * 0.9, cx, cy - r * 1.15)
+  ctx.quadraticCurveTo(cx + r * 0.6, cy - r * 0.9, cx + r * 0.85, cy - r * 0.3)
+  ctx.quadraticCurveTo(cx + r, cy + r * 0.4, cx, cy + r)
+  ctx.closePath()
+  ctx.fill()
+  // Highlight.
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'
+  ctx.beginPath()
+  ctx.ellipse(cx - r * 0.2, cy - r * 0.4, r * 0.22, r * 0.15, -0.3, 0, Math.PI * 2)
+  ctx.fill()
+}
+
+function drawKiosk(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, colors: SceneryPalette): void {
+  const w = 1.0 * k
+  const h = 1.7 * k
+  // Base.
+  ctx.fillStyle = colors.side
+  roundedPath(ctx, x - w / 2, y - 0.2 * k, w, 0.22 * k, 0.05 * k)
+  ctx.fill()
+  // Walls.
+  const wallGrad = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
+  wallGrad.addColorStop(0, colors.roof)
+  wallGrad.addColorStop(1, colors.side)
+  ctx.fillStyle = wallGrad
+  roundedPath(ctx, x - w / 2, y - h, w, h - 0.2 * k, 0.07 * k)
+  ctx.fill()
+  // Window.
+  ctx.fillStyle = '#fff8e7'
+  roundedPath(ctx, x - w * 0.35, y - h + 0.2 * k, w * 0.7, h * 0.45, 0.04 * k)
+  ctx.fill()
+  ctx.strokeStyle = colors.shade
+  ctx.lineWidth = Math.max(1, 0.022 * k)
+  ctx.stroke()
+  // Roof.
+  ctx.fillStyle = colors.accent
+  ctx.beginPath()
+  ctx.moveTo(x - w * 0.55, y - h)
+  ctx.lineTo(x, y - h - 0.35 * k)
+  ctx.lineTo(x + w * 0.55, y - h)
+  ctx.closePath()
+  ctx.fill()
+  // Sign.
+  ctx.fillStyle = '#fff4ed'
+  roundedPath(ctx, x - 0.22 * k, y - h + 0.5 * k, 0.44 * k, 0.18 * k, 0.03 * k)
+  ctx.fill()
+  ctx.fillStyle = colors.accent
+  ctx.font = `bold ${Math.max(8, 0.14 * k)}px ui-rounded`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('KIOSCO', x, y - h + 0.59 * k)
 }
 
 // -------------------------------------------------------------- collectibles
