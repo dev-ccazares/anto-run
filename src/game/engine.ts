@@ -224,6 +224,7 @@ export class RunnerEngine {
     player.duckTime = Math.max(0, player.duckTime - dt)
     player.magnetTime = Math.max(0, player.magnetTime - dt)
     state.followerX += (player.visualX - state.followerX) * (1 - Math.exp(-3 * dt))
+    this.updateFollowerObstacleAvoidance(dt)
     state.speed = Math.min(
       GAME.maxSpeed,
       GAME.startSpeed + GAME.acceleration * state.elapsed,
@@ -329,12 +330,15 @@ export class RunnerEngine {
       obstacle.resolved = true
       if (obstacle.lane !== player.lane) continue
       if (obstacle.jumpable && player.jumpY >= obstacle.clearance) continue
-      if (obstacle.kind === 'banner' && player.duckTime > 0 && !player.airborne) continue
+      if (obstacle.kind === 'banner' && player.duckTime > 0 && !player.airborne) {
+        this.cue('duck')
+        continue
+      }
       if (player.recovery > 0) continue
       if (player.shield) {
         player.shield = false
         this.createCrashSparks(player.lane)
-        this.cue('land')
+        this.cue('shield')
         continue
       }
       player.stumbles++
@@ -345,7 +349,7 @@ export class RunnerEngine {
       }
       player.recovery = GAME.stumbleRecovery
       this.createCrashSparks(player.lane)
-      this.cue('land')
+      this.cue('stumble')
     }
     if (floor < player.floorY) {
       player.jumpY += player.floorY - floor
@@ -355,6 +359,36 @@ export class RunnerEngine {
       player.jumpY = Math.max(0, player.jumpY - (floor - player.floorY))
     }
     player.floorY = floor
+  }
+
+  /** Makes the ranger avoid obstacles by shifting laterally when one is in its lane ahead. */
+  private updateFollowerObstacleAvoidance(dt: number): void {
+    const state = this.state
+    if (state.mode !== 'run') return
+
+    const followerZ = this.getFollowerZ()
+    const followerLane = Math.round(state.followerX) as Lane
+    const avoidDistance = 2.5 // How far ahead to look for obstacles
+
+    for (const obstacle of state.obstacles) {
+      // Only consider obstacles ahead of the follower but not too far
+      const dz = obstacle.z - followerZ
+      if (dz < 0 || dz > avoidDistance) continue
+      if (obstacle.kind === 'bus' || obstacle.kind === 'rampBus') continue // Buses are tall, ranger goes under
+
+      // If obstacle is in the follower's lane, try to shift to a free lane
+      if (obstacle.lane === followerLane) {
+        const freeLanes = LANES.filter(l => l !== followerLane)
+        // Prefer the lane the player is moving towards, or the closest free lane
+        const targetLane = freeLanes.find(l => l === state.player.lane) ?? freeLanes[0]
+        if (targetLane !== undefined) {
+          // Smoothly move followerX toward the target lane
+          const avoidStrength = 1 - Math.exp(-dt * 8)
+          state.followerX += (targetLane - state.followerX) * avoidStrength
+        }
+        break // Only avoid the closest obstacle
+      }
+    }
   }
 
   getDuckHint(): DuckHint {
@@ -385,10 +419,14 @@ export class RunnerEngine {
 
       star.collected = true
       if (star.power) {
-        if (star.power === 'shield') player.shield = true
-        else player.magnetTime = GAME.magnetSeconds
+        if (star.power === 'shield') {
+          player.shield = true
+          this.cue('shield')
+        } else {
+          player.magnetTime = GAME.magnetSeconds
+          this.cue('magnet')
+        }
         this.createStarSparks(star)
-        this.cue('start')
         continue
       }
       state.collectedStars += 1

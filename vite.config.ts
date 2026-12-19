@@ -35,6 +35,7 @@ function versionFilePlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: '/anto-run/',
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },

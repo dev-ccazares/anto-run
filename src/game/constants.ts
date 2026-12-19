@@ -5,7 +5,8 @@ import type { ObstacleKind } from './types'
  * `camZ` units behind, so projected scale is camZ / (z + camZ).
  */
 export const GAME = {
-  camZ: 6,
+  /** Camera distance behind the player (world units). Larger = flatter perspective, characters further from camera. */
+  camZ: 8.5,
   /** Distance ahead where rows and scenery appear. */
   spawnZ: 32,
   /** An obstacle is tested when its centre enters this distance from the player. */
@@ -19,9 +20,10 @@ export const GAME = {
   stumbleRecovery: 0.75,
   stumbleRecoveryInterval: 10,
   heartRecoveryDistance: 120,
-  followerStartZ: -2.4,
-  followerStumbleStep: 0.52,
-  followerCatchZ: -0.3,
+  /** Ranger starts further behind the player so it appears smaller (behind player on track). */
+  followerStartZ: -5.5,
+  followerStumbleStep: 0.45,
+  followerCatchZ: -0.2,
   magnetSeconds: 8,
   roofHeight: 1.48,
   busLength: 7,

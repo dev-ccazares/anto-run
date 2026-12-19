@@ -20,6 +20,10 @@ export type SoundCue =
   | 'record'
   | 'click'
   | 'heartBack'
+  | 'stumble'
+  | 'duck'
+  | 'shield'
+  | 'magnet'
 
 export type EngineMode = 'attract' | 'run' | 'over'
 

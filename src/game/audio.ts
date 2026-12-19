@@ -178,6 +178,26 @@ class GameAudio {
           this.tone(freq, now + index * 0.07, 0.18, 'triangle', 0.08)
         })
         break
+      case 'stumble':
+        // A sharper, more concerning sound than a normal land
+        this.tone(180, now, 0.18, 'sawtooth', 0.1, 60)
+        this.tone(100, now, 0.12, 'square', 0.06, 40)
+        break
+      case 'duck':
+        // Quick whoosh/pop for successful duck
+        this.tone(420, now, 0.06, 'sine', 0.07, 280)
+        break
+      case 'shield':
+        // Magical/protective chime - rising major triad
+        ;[523.25, 659.25, 783.99].forEach((freq, index) => {
+          this.tone(freq, now + index * 0.06, 0.2, 'sine', 0.1)
+        })
+        break
+      case 'magnet':
+        // Magnetic/attracting sound - descending then rising
+        this.tone(880, now, 0.08, 'triangle', 0.09, 440)
+        this.tone(660, now + 0.08, 0.12, 'triangle', 0.08, 880)
+        break
     }
   }
 
