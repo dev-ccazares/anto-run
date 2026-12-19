@@ -2,10 +2,10 @@ export type Lane = -1 | 0 | 1
 export const LANES: readonly Lane[] = [-1, 0, 1]
 
 export type JumpableKind = 'puddle' | 'cone' | 'balloon'
-export type TallKind = 'bench' | 'planter' | 'kiosk'
+export type TallKind = 'bench' | 'planter' | 'snackCart'
 export type ObstacleKind = JumpableKind | TallKind | 'banner' | 'bus' | 'rampBus' | 'aggroBus'
 export type Avatar = 'girl' | 'boy'
-export type Power = 'shield' | 'magnet'
+export type Power = 'shield' | 'magnet' | 'doubleStars' | 'slowMo' | 'ghost' | 'wing'
 export type DuckHint = 'prepare' | 'now' | null
 export type DecorKind = 'tree' | 'bush' | 'flowers' | 'lamp'
 
@@ -24,6 +24,10 @@ export type SoundCue =
   | 'duck'
   | 'shield'
   | 'magnet'
+  | 'doubleStars'
+  | 'slowMo'
+  | 'ghost'
+  | 'wing'
 
 export type EngineMode = 'attract' | 'run' | 'over'
 
@@ -79,6 +83,10 @@ export interface PlayerState {
   duckTime: number
   magnetTime: number
   shield: boolean
+  doubleStarsTime: number
+  slowMoTime: number
+  ghostTime: number
+  wingTime: number
   /** Target lane for collisions and controls. */
   lane: Lane
   /** Smoothed lateral position used for drawing. */

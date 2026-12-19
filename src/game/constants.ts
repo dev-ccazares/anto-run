@@ -73,7 +73,7 @@ export const OBSTACLE_INFO: Record<ObstacleKind, ObstacleInfo> = {
   rampBus: { jumpable: false, clearance: Infinity, label: 'bus con rampa' },
   aggroBus: { jumpable: false, clearance: Infinity, label: '¡bus loco!' },
   balloon: { jumpable: true, clearance: 0.55, label: 'globo' },
-  kiosk: { jumpable: false, clearance: Number.POSITIVE_INFINITY, label: 'kiosco' },
+  snackCart: { jumpable: false, clearance: Number.POSITIVE_INFINITY, label: 'carrito de helados' },
   puddle: { jumpable: true, clearance: 0.26, label: 'charco' },
   cone: { jumpable: true, clearance: 0.4, label: 'cono' },
   bench: { jumpable: false, clearance: Number.POSITIVE_INFINITY, label: 'banco' },

@@ -5,6 +5,7 @@ import {
   type JumpableKind,
   type Lane,
   type ObstacleKind,
+  type Power,
   type TallKind,
 } from './types'
 
@@ -18,6 +19,7 @@ export interface StarSpec {
   lane: Lane
   z: number
   y: number
+  power?: Power
 }
 
 export interface RowSpec {
@@ -26,7 +28,8 @@ export interface RowSpec {
 }
 
 const JUMPABLE_KINDS: readonly JumpableKind[] = ['puddle', 'cone', 'balloon']
-const TALL_KINDS: readonly TallKind[] = ['bench', 'planter', 'kiosk']
+const TALL_KINDS: readonly TallKind[] = ['bench', 'planter', 'snackCart']
+const POWER_KINDS: readonly Power[] = ['shield', 'magnet', 'doubleStars', 'slowMo', 'ghost', 'wing']
 
 function pick<T>(rng: Rng, list: readonly T[]): T {
   const index = Math.min(list.length - 1, Math.floor(rng() * list.length))
@@ -95,18 +98,18 @@ export function generateRow(
 
   const d = Math.min(1, Math.max(0, difficulty))
   const roll = rng()
-  const starRowChance = 0.12
-  const powerUpRowChance = 0.06
-  const aggroBusChance = 0.05 + 0.08 * d // More aggressive buses at higher difficulty
+  const starRowChance = 0.1
+  const powerUpRowChance = 0.08
+  const aggroBusChance = 0.05 + 0.08 * d
   const doubleChance = 0.2 + 0.22 * d
 
-  // Power-up row: shield or magnet in free lane
+  // Power-up row: random power in free lane
   if (roll < powerUpRowChance) {
     const lane = pick(rng, LANES)
-    const power = rng() < 0.5 ? 'shield' : 'magnet'
+    const power = pick(rng, POWER_KINDS)
     return {
       obstacles: [],
-      stars: starLine(lane, spawnZ + 1.1, 3 + Math.floor(rng() * 2)).map(s => ({ ...s, power } as StarSpec & { power: 'shield' | 'magnet' })),
+      stars: starLine(lane, spawnZ + 1.1, 3 + Math.floor(rng() * 2)).map(s => ({ ...s, power })),
     }
   }
 

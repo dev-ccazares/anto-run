@@ -198,6 +198,29 @@ class GameAudio {
         this.tone(880, now, 0.08, 'triangle', 0.09, 440)
         this.tone(660, now + 0.08, 0.12, 'triangle', 0.08, 880)
         break
+      case 'doubleStars':
+        // Sparkly ascending chime - two notes for "double"
+        ;[880, 1108.73].forEach((freq, index) => {
+          this.tone(freq, now + index * 0.08, 0.18, 'sine', 0.1)
+          this.tone(freq * 2, now + index * 0.08, 0.1, 'triangle', 0.04)
+        })
+        break
+      case 'slowMo':
+        // Deep descending whoosh - time slowing down
+        this.tone(330, now, 0.25, 'sine', 0.12, 110)
+        this.tone(220, now + 0.1, 0.3, 'triangle', 0.08, 80)
+        break
+      case 'ghost':
+        // Ethereal shimmer - phase shift sound
+        this.tone(1318.51, now, 0.15, 'sine', 0.1, 1760)
+        this.tone(1567.98, now + 0.05, 0.15, 'triangle', 0.07, 2093)
+        break
+      case 'wing':
+        // Majestic upward soar - wing unfolding
+        ;[523.25, 659.25, 783.99, 1046.5].forEach((freq, index) => {
+          this.tone(freq, now + index * 0.06, 0.22, 'sine', 0.09)
+        })
+        break
     }
   }
 

@@ -828,8 +828,8 @@ function drawObstacle(
     case 'balloon':
       drawBalloon(ctx, p.x, p.y, k, clock)
       break
-    case 'kiosk':
-      drawKiosk(ctx, p.x, p.y, k, cam.colors)
+    case 'snackCart':
+      drawSnackCart(ctx, p.x, p.y, k, cam.colors, clock)
       break
   }
 }
@@ -1055,157 +1055,162 @@ function drawBalloon(ctx: CanvasRenderingContext2D, x: number, y: number, k: num
   ctx.fill()
 }
 
-function drawKiosk(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, colors: SceneryPalette): void {
-  const w = 1.0 * k
-  const h = 1.7 * k
-  const baseY = y - 0.2 * k
-  const roofY = y - h
+function drawSnackCart(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, _colors: SceneryPalette, clock: number): void {
+  const w = 1.1 * k
+  const h = 1.5 * k
+  const baseY = y - 0.15 * k
+  const cartY = y - h
 
-  // Base platform with tile pattern.
-  ctx.fillStyle = colors.side
-  roundedPath(ctx, x - w / 2, baseY, w, 0.22 * k, 0.05 * k)
+  // Wheels (two wheels with bounce animation)
+  const wheelR = 0.18 * k
+  ctx.fillStyle = '#2a2a3e'
+  circlePath(ctx, x - w * 0.35, baseY, wheelR)
   ctx.fill()
-  ctx.strokeStyle = colors.shade
-  ctx.lineWidth = Math.max(1, 0.018 * k)
-  ctx.stroke()
-
-  // Tile lines on base.
-  ctx.strokeStyle = colors.shade
-  ctx.lineWidth = Math.max(1, 0.012 * k)
-  for (let i = -2; i <= 2; i++) {
-    const tx = x + i * 0.18 * k
-    ctx.beginPath()
-    ctx.moveTo(tx, baseY)
-    ctx.lineTo(tx, baseY + 0.22 * k)
-    ctx.stroke()
-  }
-
-  // Walls with wood texture.
-  const wallGrad = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
-  wallGrad.addColorStop(0, '#d4a574')
-  wallGrad.addColorStop(0.5, '#c99668')
-  wallGrad.addColorStop(1, '#d4a574')
-  ctx.fillStyle = wallGrad
-  roundedPath(ctx, x - w / 2, roofY, w, h - 0.2 * k, 0.07 * k)
+  circlePath(ctx, x + w * 0.35, baseY, wheelR)
   ctx.fill()
-
-  // Wood plank lines.
-  ctx.strokeStyle = 'rgba(160, 120, 80, 0.4)'
-  ctx.lineWidth = Math.max(1, 0.01 * k)
-  for (let i = 1; i < 8; i++) {
-    const py = roofY + i * (h - 0.2 * k) / 8
-    ctx.beginPath()
-    ctx.moveTo(x - w * 0.48, py)
-    ctx.lineTo(x + w * 0.48, py)
-    ctx.stroke()
-  }
-
-  // Vertical beams.
-  ctx.fillStyle = '#a67c52'
-  for (const side of [-1, 1] as const) {
-    const bx = x + side * w * 0.45
-    roundedPath(ctx, bx - 0.03 * k, roofY, 0.06 * k, h - 0.2 * k, 0.02 * k)
-    ctx.fill()
-  }
-
-  // Window with frame.
-  const winW = w * 0.65
-  const winH = h * 0.42
-  const winX = x - winW / 2
-  const winY = roofY + 0.18 * k
-  // Window frame.
-  ctx.fillStyle = '#8b6d45'
-  roundedPath(ctx, winX - 0.03 * k, winY - 0.03 * k, winW + 0.06 * k, winH + 0.06 * k, 0.05 * k)
+  // Wheel hubs
+  ctx.fillStyle = '#ffd24a'
+  circlePath(ctx, x - w * 0.35, baseY, wheelR * 0.45)
   ctx.fill()
-  // Window glass.
-  const glassGrad = ctx.createLinearGradient(0, winY, 0, winY + winH)
-  glassGrad.addColorStop(0, 'rgba(200, 230, 255, 0.9)')
-  glassGrad.addColorStop(0.5, 'rgba(180, 220, 255, 0.7)')
-  glassGrad.addColorStop(1, 'rgba(160, 210, 255, 0.8)')
-  ctx.fillStyle = glassGrad
-  roundedPath(ctx, winX, winY, winW, winH, 0.04 * k)
+  circlePath(ctx, x + w * 0.35, baseY, wheelR * 0.45)
   ctx.fill()
-  // Window reflection.
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.3)'
-  roundedPath(ctx, winX + 0.05 * k, winY + 0.05 * k, winW * 0.4, winH * 0.3, 0.02 * k)
-  ctx.fill()
-  // Window cross bars.
-  ctx.strokeStyle = '#8b6d45'
-  ctx.lineWidth = Math.max(1, 0.02 * k)
-  ctx.beginPath()
-  ctx.moveTo(x, winY)
-  ctx.lineTo(x, winY + winH)
-  ctx.moveTo(winX, winY + winH / 2)
-  ctx.lineTo(winX + winW, winY + winH / 2)
-  ctx.stroke()
-
-  // Roof with shingles.
-  const roofGrad = ctx.createLinearGradient(0, roofY - 0.4 * k, 0, roofY)
-  roofGrad.addColorStop(0, '#c0392b')
-  roofGrad.addColorStop(1, '#922b21')
-  ctx.fillStyle = roofGrad
-  ctx.beginPath()
-  ctx.moveTo(x - w * 0.58, roofY)
-  ctx.lineTo(x, roofY - 0.42 * k)
-  ctx.lineTo(x + w * 0.58, roofY)
-  ctx.closePath()
-  ctx.fill()
-  // Roof ridge.
-  ctx.fillStyle = '#7b241c'
-  roundedPath(ctx, x - 0.04 * k, roofY - 0.42 * k, 0.08 * k, 0.06 * k, 0.03 * k)
-  ctx.fill()
-  // Shingle lines.
-  ctx.strokeStyle = 'rgba(120, 30, 20, 0.5)'
-  ctx.lineWidth = Math.max(1, 0.01 * k)
-  for (let i = 1; i < 5; i++) {
-    const ry = roofY - i * 0.085 * k
-    const rw = w * 0.58 * (1 - i / 5)
-    ctx.beginPath()
-    ctx.moveTo(x - rw, ry)
-    ctx.lineTo(x + rw, ry)
-    ctx.stroke()
-  }
-
-  // Sign board.
-  const signY = roofY + 0.45 * k
-  ctx.fillStyle = '#fff4ed'
-  roundedPath(ctx, x - 0.25 * k, signY, 0.5 * k, 0.2 * k, 0.035 * k)
-  ctx.fill()
-  ctx.strokeStyle = '#c99668'
-  ctx.lineWidth = Math.max(1, 0.02 * k)
-  ctx.stroke()
-  // Sign text.
-  ctx.fillStyle = '#c0392b'
-  ctx.font = `bold ${Math.max(9, 0.15 * k)}px ui-rounded`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText('KIOSCO', x, signY + 0.1 * k)
-
-  // Little awning over window.
-  ctx.fillStyle = '#e74c3c'
-  ctx.beginPath()
-  ctx.moveTo(x - winW / 2 - 0.05 * k, winY)
-  ctx.lineTo(x, winY - 0.12 * k)
-  ctx.lineTo(x + winW / 2 + 0.05 * k, winY)
-  ctx.closePath()
-  ctx.fill()
-  ctx.strokeStyle = '#c0392b'
+  // Wheel spokes
+  ctx.strokeStyle = '#4a4a6e'
   ctx.lineWidth = Math.max(1, 0.015 * k)
-  ctx.stroke()
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2 + clock * 4
+    for (const wx of [-w * 0.35, w * 0.35]) {
+      ctx.beginPath()
+      ctx.moveTo(wx, baseY)
+      ctx.lineTo(wx + Math.cos(angle) * wheelR * 0.8, baseY + Math.sin(angle) * wheelR * 0.8)
+      ctx.stroke()
+    }
+  }
 
-  // Flower boxes under window.
-  for (const side of [-1, 1] as const) {
-    const fx = x + side * winW * 0.55
-    ctx.fillStyle = '#8b6d45'
-    roundedPath(ctx, fx - 0.12 * k, winY + winH + 0.02 * k, 0.24 * k, 0.1 * k, 0.02 * k)
+  // Cart body - rounded white with pastel accent
+  const bodyGrad = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
+  bodyGrad.addColorStop(0, '#fff8f0')
+  bodyGrad.addColorStop(0.5, '#fffef7')
+  bodyGrad.addColorStop(1, '#fff8f0')
+  ctx.fillStyle = bodyGrad
+  roundedPath(ctx, x - w / 2, cartY, w, h - 0.15 * k, 0.12 * k)
+  ctx.fill()
+
+  // Pastel stripe around middle
+  ctx.fillStyle = '#ffeef8'
+  roundedPath(ctx, x - w * 0.45, cartY + 0.3 * k, w * 0.9, 0.15 * k, 0.05 * k)
+  ctx.fill()
+
+  // Canopy / umbrella top - striped awning
+  const canopyColors = ['#ff6b9d', '#ffd24a', '#7dd3fc', '#a5f3fc', '#fbcfe8']
+  const stripeCount = 9
+  for (let i = 0; i < stripeCount; i++) {
+    const stripeColor = canopyColors[i % canopyColors.length]
+    const stripeW = w / stripeCount
+    const sx = x - w / 2 + i * stripeW
+    ctx.fillStyle = stripeColor
+    ctx.beginPath()
+    ctx.moveTo(sx, cartY)
+    ctx.lineTo(sx + stripeW, cartY)
+    ctx.lineTo(sx + stripeW * 0.7, cartY - 0.35 * k)
+    ctx.lineTo(sx + stripeW * 0.3, cartY - 0.35 * k)
+    ctx.closePath()
     ctx.fill()
-    // Flowers.
-    for (let fi = 0; fi < 3; fi++) {
-      ctx.fillStyle = fi % 2 === 0 ? '#ff6b9d' : '#ffd24a'
-      circlePath(ctx, fx + (fi - 1) * 0.07 * k, winY + winH + 0.07 * k, 0.04 * k)
+  }
+  // Canopy fringe
+  ctx.fillStyle = '#fff4ed'
+  for (let i = 0; i < stripeCount; i++) {
+    const sx = x - w / 2 + i * (w / stripeCount) + (w / stripeCount) / 2
+    ctx.beginPath()
+    ctx.moveTo(sx - 0.02 * k, cartY - 0.35 * k)
+    ctx.lineTo(sx + 0.02 * k, cartY - 0.35 * k)
+    ctx.lineTo(sx, cartY - 0.45 * k)
+    ctx.closePath()
+    ctx.fill()
+  }
+  // Canopy top ball
+  ctx.fillStyle = '#ffd24a'
+  circlePath(ctx, x, cartY - 0.48 * k, 0.06 * k)
+  ctx.fill()
+
+  // Display window with ice creams
+  const winW = w * 0.7
+  const winH = 0.7 * k
+  const winX = x - winW / 2
+  const winY = cartY + 0.2 * k
+  // Window frame
+  ctx.fillStyle = '#e8c5a0'
+  roundedPath(ctx, winX - 0.02 * k, winY - 0.02 * k, winW + 0.04 * k, winH + 0.04 * k, 0.04 * k)
+  ctx.fill()
+  // Glass
+  const glassGrad = ctx.createLinearGradient(0, winY, 0, winY + winH)
+  glassGrad.addColorStop(0, 'rgba(255, 240, 250, 0.9)')
+  glassGrad.addColorStop(1, 'rgba(255, 220, 240, 0.7)')
+  ctx.fillStyle = glassGrad
+  roundedPath(ctx, winX, winY, winW, winH, 0.03 * k)
+  ctx.fill()
+
+  // Ice creams in display (animated bobbing)
+  const iceCreamColors = [
+    '#ff6b9d', // strawberry
+    '#ffe066', // lemon
+    '#a8e6a3', // mint
+    '#ffb347', // orange
+    '#d4a5f7', // grape
+  ]
+  for (let i = 0; i < 5; i++) {
+    const ix = x + (i - 2) * (winW / 5)
+    const iy = winY + winH / 2 + Math.sin(clock * 3 + i) * 0.03 * k
+    // Cone
+    ctx.fillStyle = '#d4a574'
+    ctx.beginPath()
+    ctx.moveTo(ix - 0.05 * k, iy + 0.12 * k)
+    ctx.lineTo(ix, iy - 0.15 * k)
+    ctx.lineTo(ix + 0.05 * k, iy + 0.12 * k)
+    ctx.closePath()
+    ctx.fill()
+    // Scoop
+    ctx.fillStyle = iceCreamColors[i]
+    circlePath(ctx, ix, iy - 0.18 * k, 0.065 * k)
+    ctx.fill()
+    // Sprinkles on top
+    ctx.fillStyle = '#fff4ed'
+    for (let s = 0; s < 3; s++) {
+      circlePath(ctx, ix + (s - 1) * 0.02 * k, iy - 0.22 * k, 0.01 * k)
       ctx.fill()
     }
   }
+
+  // Side handle
+  ctx.strokeStyle = '#c9b896'
+  ctx.lineWidth = Math.max(1, 0.025 * k)
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(x + w * 0.48, cartY + 0.5 * k)
+  ctx.quadraticCurveTo(x + w * 0.65, cartY + 0.3 * k, x + w * 0.6, cartY + 0.1 * k)
+  ctx.stroke()
+
+  // Little flag on top bouncing
+  const flagWave = Math.sin(clock * 5) * 0.04 * k
+  ctx.fillStyle = '#ff6b9d'
+  ctx.beginPath()
+  ctx.moveTo(x + flagWave, cartY - 0.48 * k)
+  ctx.lineTo(x + 0.18 * k + flagWave * 0.5, cartY - 0.58 * k)
+  ctx.lineTo(x + flagWave, cartY - 0.68 * k)
+  ctx.closePath()
+  ctx.fill()
+
+  // "HELADOS" sign on front
+  ctx.fillStyle = '#e74c3c'
+  ctx.font = `bold ${Math.max(8, 0.12 * k)}px ui-rounded`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText('HELADOS', x, cartY + 0.55 * k)
+
+  // Shadow under cart
+  ctx.fillStyle = 'rgba(60, 100, 70, 0.18)'
+  ellipsePath(ctx, x, baseY + 0.02 * k, w * 0.45, 0.07 * k)
+  ctx.fill()
 }
 
 // -------------------------------------------------------------- collectibles
@@ -1220,38 +1225,173 @@ function drawCollectible(
   const p = project(cam, star.lane, star.z, star.y + bob)
   const k = p.k
   if (k < 0.4) return
+
+  // Power-up specific rendering
   if (star.power) {
     const r = k * 0.31
     ctx.save()
     ctx.translate(p.x, p.y)
     ctx.scale(r, r)
+
+    const powerColors: Record<string, { bg: string; accent: string; icon: 'shield' | 'magnet' | 'doubleStars' | 'slowMo' | 'ghost' | 'wing' }> = {
+      shield: { bg: '#2b806a', accent: '#bcebc9', icon: 'shield' },
+      magnet: { bg: '#a33270', accent: '#ffd0e5', icon: 'magnet' },
+      doubleStars: { bg: '#e67e22', accent: '#fff2a6', icon: 'doubleStars' },
+      slowMo: { bg: '#3498db', accent: '#aed6f1', icon: 'slowMo' },
+      ghost: { bg: '#9b59b6', accent: '#d7bde2', icon: 'ghost' },
+      wing: { bg: '#1abc9c', accent: '#a2d9ce', icon: 'wing' },
+    }
+    const colors = powerColors[star.power] ?? powerColors.shield
+
+    // Background circle with pulse
+    const pulse = 1 + Math.sin(clock * 4 + star.id) * 0.08
+    ctx.scale(pulse, pulse)
     circlePath(ctx, 0, 0, 1)
-    ctx.fillStyle = star.power === 'shield' ? '#2b806a' : '#a33270'
+    ctx.fillStyle = colors.bg
     ctx.fill()
     ctx.strokeStyle = '#fff4ed'
     ctx.lineWidth = 0.08
     ctx.stroke()
-    ctx.beginPath()
-    if (star.power === 'shield') {
-      ctx.moveTo(0, -0.63)
-      ctx.lineTo(0.54, -0.4)
-      ctx.quadraticCurveTo(0.58, 0.36, 0, 0.65)
-      ctx.quadraticCurveTo(-0.58, 0.36, -0.54, -0.4)
-      ctx.closePath()
-      ctx.fillStyle = '#bcebc9'
-      ctx.fill()
-    } else {
-      ctx.moveTo(-0.42, -0.48)
-      ctx.lineTo(-0.42, 0.03)
-      ctx.arc(0, 0.03, 0.42, Math.PI, 0, true)
-      ctx.lineTo(0.42, -0.48)
-      ctx.lineWidth = 0.3
-      ctx.stroke()
+
+    // Icon drawing
+    ctx.fillStyle = colors.accent
+    ctx.strokeStyle = colors.accent
+    ctx.lineWidth = 0.12
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+
+    switch (colors.icon) {
+      case 'shield': {
+        ctx.moveTo(0, -0.63)
+        ctx.lineTo(0.54, -0.4)
+        ctx.quadraticCurveTo(0.58, 0.36, 0, 0.65)
+        ctx.quadraticCurveTo(-0.58, 0.36, -0.54, -0.4)
+        ctx.closePath()
+        ctx.fill()
+        // Inner shine
+        ctx.fillStyle = 'rgba(255,255,255,0.3)'
+        ctx.beginPath()
+        ctx.moveTo(-0.15, -0.2)
+        ctx.lineTo(0.15, -0.1)
+        ctx.lineTo(0.1, 0.3)
+        ctx.lineTo(-0.2, 0.15)
+        ctx.closePath()
+        ctx.fill()
+        break
+      }
+      case 'magnet': {
+        // U-shape magnet
+        ctx.moveTo(-0.42, -0.48)
+        ctx.lineTo(-0.42, 0.1)
+        ctx.arc(0, 0.1, 0.42, Math.PI, 0, true)
+        ctx.lineTo(0.42, -0.48)
+        ctx.stroke()
+        // Magnetic field lines
+        ctx.lineWidth = 0.06
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath()
+          ctx.moveTo(i * 0.25, -0.3)
+          ctx.quadraticCurveTo(i * 0.25, 0.1, 0, 0.2)
+          ctx.stroke()
+        }
+        break
+      }
+      case 'doubleStars': {
+        // Two overlapping stars
+        for (const offset of [-0.25, 0.25]) {
+          ctx.save()
+          ctx.translate(offset, 0)
+          ctx.scale(0.7, 0.7)
+          starPath(ctx, 0, 0, 0.7, 0.35)
+          ctx.fill()
+          ctx.restore()
+        }
+        // "x2" text hint
+        ctx.fillStyle = '#fff4ed'
+        ctx.font = 'bold 0.35px ui-rounded'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText('x2', 0, 0.05)
+        break
+      }
+      case 'slowMo': {
+        // Clock face with slow hands
+        circlePath(ctx, 0, 0, 0.55)
+        ctx.stroke()
+        // Hour hand (pointing up)
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(0, -0.35)
+        ctx.stroke()
+        // Minute hand (pointing right)
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(0.25, 0)
+        ctx.stroke()
+        // Center dot
+        circlePath(ctx, 0, 0, 0.05)
+        ctx.fill()
+        // Slow motion lines
+        ctx.lineWidth = 0.04
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath()
+          ctx.moveTo(-0.5, -0.15 + i * 0.15)
+          ctx.lineTo(-0.2, -0.15 + i * 0.15)
+          ctx.stroke()
+        }
+        break
+      }
+      case 'ghost': {
+        // Ghost shape
+        ctx.beginPath()
+        ctx.moveTo(-0.35, 0.2)
+        ctx.lineTo(-0.35, -0.3)
+        ctx.quadraticCurveTo(-0.35, -0.5, 0, -0.5)
+        ctx.quadraticCurveTo(0.35, -0.5, 0.35, -0.3)
+        ctx.lineTo(0.35, 0.2)
+        // Wavy bottom
+        for (let i = 0; i < 3; i++) {
+          const wx = -0.35 + i * 0.35
+          ctx.quadraticCurveTo(wx + 0.175, 0.4, wx + 0.35, 0.2)
+        }
+        ctx.closePath()
+        ctx.fill()
+        // Eyes
+        ctx.fillStyle = colors.bg
+        circlePath(ctx, -0.12, -0.15, 0.06)
+        ctx.fill()
+        circlePath(ctx, 0.12, -0.15, 0.06)
+        ctx.fill()
+        break
+      }
+      case 'wing': {
+        // Wing pair
+        for (const side of [-1, 1] as const) {
+          ctx.beginPath()
+          ctx.moveTo(0, -0.1)
+          ctx.quadraticCurveTo(side * 0.2, -0.4, side * 0.6, -0.1)
+          ctx.quadraticCurveTo(side * 0.4, 0.1, side * 0.1, 0.2)
+          ctx.quadraticCurveTo(side * 0.05, 0, 0, -0.1)
+          ctx.closePath()
+          ctx.fill()
+          // Feather lines
+          ctx.strokeStyle = 'rgba(255,255,255,0.4)'
+          ctx.lineWidth = 0.04
+          for (let f = 0; f < 3; f++) {
+            ctx.beginPath()
+            ctx.moveTo(side * 0.1, -0.05 + f * 0.1)
+            ctx.lineTo(side * 0.5, -0.2 + f * 0.1)
+            ctx.stroke()
+          }
+        }
+        break
+      }
     }
     ctx.restore()
     return
   }
 
+  // Regular star
   const r = 0.2 * k
   const squash = 0.62 + 0.38 * Math.abs(Math.cos(clock * 2.6 + star.id * 0.7))
   const tilt = Math.sin(clock * 1.9 + star.id) * 0.16

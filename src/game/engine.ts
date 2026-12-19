@@ -23,7 +23,8 @@ function clampLane(value: number): Lane {
 
 function makePlayer(): PlayerState {
   return { lane: 0, visualX: 0, jumpY: 0, vy: 0, airborne: false, runPhase: 0,
-    stumbles: 0, recovery: 0, floorY: 0, duckTime: 0, magnetTime: 0, shield: false }
+    stumbles: 0, recovery: 0, floorY: 0, duckTime: 0, magnetTime: 0, shield: false,
+    doubleStarsTime: 0, slowMoTime: 0, ghostTime: 0, wingTime: 0 }
 }
 
 /**
@@ -224,6 +225,10 @@ export class RunnerEngine {
     player.recovery = Math.max(0, player.recovery - dt)
     player.duckTime = Math.max(0, player.duckTime - dt)
     player.magnetTime = Math.max(0, player.magnetTime - dt)
+    player.doubleStarsTime = Math.max(0, player.doubleStarsTime - dt)
+    player.slowMoTime = Math.max(0, player.slowMoTime - dt)
+    player.ghostTime = Math.max(0, player.ghostTime - dt)
+    player.wingTime = Math.max(0, player.wingTime - dt)
     state.followerX += (player.visualX - state.followerX) * (1 - Math.exp(-3 * dt))
     this.updateFollowerObstacleAvoidance(dt)
     state.speed = Math.min(
@@ -333,6 +338,12 @@ export class RunnerEngine {
         continue
       }
       if (player.recovery > 0) continue
+      // Ghost power: phase through obstacles
+      if (player.ghostTime > 0) {
+        this.createStarSparks({ id: 0, lane: player.lane, y: 0.8, z: 0, collected: false } as any)
+        this.cue('ghost')
+        continue
+      }
       if (player.shield) {
         player.shield = false
         this.createCrashSparks(player.lane)
@@ -417,12 +428,34 @@ export class RunnerEngine {
 
       star.collected = true
       if (star.power) {
-        if (star.power === 'shield') {
-          player.shield = true
-          this.cue('shield')
-        } else {
-          player.magnetTime = GAME.magnetSeconds
-          this.cue('magnet')
+        switch (star.power) {
+          case 'shield':
+            player.shield = true
+            this.cue('shield')
+            break
+          case 'magnet':
+            player.magnetTime = GAME.magnetSeconds
+            this.cue('magnet')
+            break
+          case 'doubleStars':
+            player.doubleStarsTime = 10
+            this.cue('doubleStars')
+            break
+          case 'slowMo':
+            player.slowMoTime = 6
+            this.cue('slowMo')
+            break
+          case 'ghost':
+            player.ghostTime = 5
+            this.cue('ghost')
+            break
+          case 'wing':
+            player.wingTime = 7
+            player.airborne = true
+            player.vy = GAME.jumpVelocity * 0.7
+            player.floorY = 0
+            this.cue('wing')
+            break
         }
         this.createStarSparks(star)
         continue
@@ -482,8 +515,12 @@ export class RunnerEngine {
     const player = this.state.player
     if (!player.airborne) return
 
+    const gravity = player.wingTime > 0 ? GAME.gravity * 0.25 : GAME.gravity
+    const minVy = player.wingTime > 0 ? -1.5 : -Infinity
+
     player.jumpY += player.vy * dt
-    player.vy -= GAME.gravity * dt
+    player.vy -= gravity * dt
+    if (player.vy < minVy) player.vy = minVy
 
     if (player.jumpY <= 0 && player.vy < 0) {
       player.jumpY = 0
