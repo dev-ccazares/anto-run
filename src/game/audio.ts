@@ -26,6 +26,7 @@ class GameAudio {
   private ctx: AudioContext | null = null
   private master: GainNode | null = null
   private enabled = true
+  private foreground = true
   private unlocked = false
   private musicDesired = false
   private music: AudioBufferSourceNode | null = null
@@ -40,7 +41,7 @@ class GameAudio {
     try {
       const ctx = new Ctor()
       const master = ctx.createGain()
-      master.gain.value = this.enabled ? 0.9 : 0
+      master.gain.value = this.enabled && this.foreground ? 0.9 : 0
       master.connect(ctx.destination)
       this.ctx = ctx
       this.master = master
@@ -64,9 +65,20 @@ class GameAudio {
   setEnabled(enabled: boolean): void {
     this.enabled = enabled
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(enabled ? 0.9 : 0, this.ctx.currentTime, 0.02)
+      this.master.gain.setTargetAtTime(enabled && this.foreground ? 0.9 : 0, this.ctx.currentTime, 0.02)
     }
     if (!enabled) this.stopLoop()
+    else if (this.musicDesired) this.playLoop()
+  }
+
+  setForeground(foreground: boolean): void {
+    this.foreground = foreground
+    if (this.ctx && this.master) {
+      const now = this.ctx.currentTime
+      this.master.gain.cancelScheduledValues(now)
+      this.master.gain.setValueAtTime(foreground && this.enabled ? 0.9 : 0, now)
+    }
+    if (!foreground) this.stopLoop()
     else if (this.musicDesired) this.playLoop()
   }
 
@@ -83,8 +95,8 @@ class GameAudio {
   }
 
   private playLoop(): void {
-    if (!this.musicDesired || !this.enabled || !this.unlocked || !this.ctx || !this.master || this.music) return
-    // The audio thread loops the synthesised phrase; hidden tabs throttle JS timers.
+    if (!this.foreground || !this.musicDesired || !this.enabled || !this.unlocked || !this.ctx || !this.master || this.music) return
+    // Loop the phrase on the audio thread, independently of frame rate.
     if (!this.melody) {
       const rate = 22050
       const length = Math.round(rate * MUSIC_STEP_SECONDS * MELODY.length)
@@ -118,7 +130,7 @@ class GameAudio {
   // -------------------------------------------------------------------- sfx
 
   cue(cue: SoundCue, value = 0): void {
-    if (!this.enabled || !this.unlocked) return
+    if (!this.foreground || !this.enabled || !this.unlocked) return
     const ctx = this.ctx
     if (!ctx) return
     const now = ctx.currentTime + 0.005

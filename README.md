@@ -41,7 +41,7 @@ Open the printed URL. The app is fully playable in the browser.
 | Duck / land quickly | Swipe down | ↓ or S |
 | Pause / resume | Pause button | Esc or P |
 
-Touch devices show a swipe guide; tap **Ver botones** for an optional pad. The game pauses automatically when the tab is hidden or the window loses focus. A hidden, automatically paused game keeps its music loop playing if the device permits background audio.
+Touch devices show a swipe guide; tap **Ver botones** for an optional pad. Leaving the app pauses the run and silences the music and sound effects. After returning to a run, tap **Seguir** to resume.
 
 ## How it plays
 

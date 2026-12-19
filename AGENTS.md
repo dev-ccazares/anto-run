@@ -103,7 +103,7 @@ src/
 - `gameAudio` is a module singleton. It never creates an `AudioContext` before a
   user gesture (`unlock()` is called on first pointerdown/keydown and on the
   Play button).
-- Music loops on `menu` and `playing`. An automatically paused hidden run keeps its loop where supported; visible pause and game over stop it.
+- Music loops on `menu` and `playing` in the foreground only. Leaving the app silences all audio. After returning to a paused run the player explicitly resumes.
 - `SoundCue` from the engine: `jump`, `land`, `lane`, `star` (value = star
   chain index → pentatonic pitch), `crash`, `start`. The app also uses `record`
   and `click` in `audio.ts` only; the engine never emits those.

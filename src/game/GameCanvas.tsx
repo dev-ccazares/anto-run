@@ -163,6 +163,7 @@ export function GameCanvas() {
     const onBlur = () => useGameStore.getState().pauseIfPlaying()
     document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('blur', onBlur)
+    window.addEventListener('pagehide', onBlur)
 
     return () => {
       cancelAnimationFrame(raf)
@@ -176,6 +177,7 @@ export function GameCanvas() {
       window.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('blur', onBlur)
+      window.removeEventListener('pagehide', onBlur)
       engineRef.current = null
     }
   }, [])

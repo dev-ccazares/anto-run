@@ -30,7 +30,6 @@ export interface LastRun {
 }
 
 interface GameStore {
-  autoPaused: boolean
   avatar: Avatar
   chooseAvatar: (avatar: Avatar) => void
   shield: boolean
@@ -69,7 +68,6 @@ let pwaSubscribed = false
 
 export const useGameStore = create<GameStore>((set, get) => ({
   screen: 'menu',
-  autoPaused: false,
   avatar: loadAvatar(),
   chooseAvatar: avatar => { saveAvatar(avatar); set({ avatar }) },
   shield: false,
@@ -88,19 +86,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
   updateMessage: null,
 
   startGame: () => {
-    set({ screen: 'playing', autoPaused: false, hudScore: 0, hudStars: 0, shield: false, magnetSeconds: 0, lastRun: null })
+    set({ screen: 'playing', hudScore: 0, hudStars: 0, shield: false, magnetSeconds: 0, lastRun: null })
   },
 
   pauseGame: () => {
-    if (get().screen === 'playing') set({ screen: 'paused', autoPaused: false })
+    if (get().screen === 'playing') set({ screen: 'paused' })
   },
 
   pauseIfPlaying: () => {
-    if (get().screen === 'playing') set({ screen: 'paused', autoPaused: true })
+    if (get().screen === 'playing') set({ screen: 'paused' })
   },
 
   resumeGame: () => {
-    if (get().screen === 'paused') set({ screen: 'playing', autoPaused: false })
+    if (get().screen === 'paused') set({ screen: 'playing' })
   },
 
   goHome: () => {

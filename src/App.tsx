@@ -49,14 +49,28 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const sync = () => {
-      if (screen === 'menu' || screen === 'playing' ||
-        (screen === 'paused' && useGameStore.getState().autoPaused && document.hidden)) gameAudio.startMusic()
-      else gameAudio.stopMusic()
+    const hide = () => gameAudio.setForeground(false)
+    const syncVisibility = () => {
+      gameAudio.setForeground(!document.hidden && document.hasFocus())
     }
-    sync()
-    document.addEventListener('visibilitychange', sync)
-    return () => document.removeEventListener('visibilitychange', sync)
+    syncVisibility()
+    document.addEventListener('visibilitychange', syncVisibility)
+    window.addEventListener('blur', hide)
+    window.addEventListener('focus', syncVisibility)
+    window.addEventListener('pagehide', hide)
+    window.addEventListener('pageshow', syncVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility)
+      window.removeEventListener('blur', hide)
+      window.removeEventListener('focus', syncVisibility)
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('pageshow', syncVisibility)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (screen === 'menu' || screen === 'playing') gameAudio.startMusic()
+    else gameAudio.stopMusic()
   }, [screen])
 
   useEffect(() => {
