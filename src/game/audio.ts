@@ -42,14 +42,16 @@ class GameAudio {
     const Ctor = window.AudioContext ?? win.webkitAudioContext
     if (!Ctor) return null
     try {
-      const ctx = new Ctor()
+      const ctx = new Ctor({ latencyHint: 'interactive', sampleRate: 44100 })
       const master = ctx.createGain()
       master.gain.value = this.enabled && this.foreground ? 0.9 : 0
       master.connect(ctx.destination)
       this.ctx = ctx
       this.master = master
+      console.log('[Audio] Context created, state:', ctx.state, 'gain:', master.gain.value)
       return ctx
-    } catch {
+    } catch (e) {
+      console.error('[Audio] Context creation failed:', e)
       return null
     }
   }
@@ -64,7 +66,6 @@ class GameAudio {
 
   /** Force create context and unlock - call on any user interaction */
   forceUnlock(): void {
-    if (this.unlocked && this.ctx?.state === 'running') return
     const ctx = this.ensureContext()
     if (!ctx) return
     this.unlocked = true
@@ -72,15 +73,18 @@ class GameAudio {
   }
 
   private resumeAndPlay(ctx: AudioContext): void {
-    if (ctx.state === 'suspended') {
-      ctx.resume().then(() => {
-        if (this.musicDesired) this.playLoop()
-        // Also play a test tone to verify audio works
-        this.playTestTone()
-      }).catch(() => undefined)
-    } else if (ctx.state === 'running') {
+    const doPlay = () => {
       if (this.musicDesired) this.playLoop()
       this.playTestTone()
+    }
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(doPlay).catch(() => {
+        // Try again after a short delay
+        setTimeout(doPlay, 100)
+      })
+    } else {
+      doPlay()
     }
   }
 
@@ -171,7 +175,12 @@ class GameAudio {
   // -------------------------------------------------------------------- sfx
 
   cue(cue: SoundCue, value = 0): void {
-    if (!this.foreground || !this.enabled || !this.unlocked) return
+    if (!this.foreground || !this.enabled) return
+    // Auto-unlock on first sound if needed
+    if (!this.unlocked) {
+      this.forceUnlock()
+      // Still try to play - the unlock will trigger test tone
+    }
     const ctx = this.ctx
     if (!ctx) return
     const now = ctx.currentTime + 0.005
