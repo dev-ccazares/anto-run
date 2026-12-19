@@ -30,7 +30,8 @@ export function GameCanvas() {
     engineRef.current = engine
     engine.callbacks = {
       onHud: (hud) => useGameStore.getState().setHud(hud.score, hud.stars,
-        engine.state.player.shield, Math.ceil(engine.state.player.magnetTime)),
+        engine.state.player.shield, Math.ceil(engine.state.player.magnetTime),
+        engine.state.player.stumbles, engine.getDuckHint()),
       onCue: (cue, value) => gameAudio.cue(cue, value),
       onGameOver: (result) => useGameStore.getState().finishRun(result),
     }

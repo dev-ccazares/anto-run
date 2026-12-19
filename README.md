@@ -46,6 +46,7 @@ Touch devices show a swipe guide; tap **Ver botones** for an optional pad. Leavi
 ## How it plays
 
 - You always run forward; speed rises gradually up to a cap.
+- Three hearts per run: each unshielded stumble brings the ranger closer, and the third ends the chase. Duck under the low bars marked with downward arrows.
 - Score is `floor(metres) + 10 × stars`.
 - **Puddles and cones** can be jumped over with good timing. **Benches and
   planters** are too tall to jump: change lanes instead.

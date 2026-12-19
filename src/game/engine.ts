@@ -6,6 +6,7 @@ import {
   type Collectible,
   type DecorItem,
   type DecorKind,
+  type DuckHint,
   type EngineCallbacks,
   type EngineState,
   type GameAction,
@@ -21,7 +22,7 @@ function clampLane(value: number): Lane {
 
 function makePlayer(): PlayerState {
   return { lane: 0, visualX: 0, jumpY: 0, vy: 0, airborne: false, runPhase: 0,
-    floorY: 0, duckTime: 0, magnetTime: 0, shield: false }
+    stumbles: 0, recovery: 0, floorY: 0, duckTime: 0, magnetTime: 0, shield: false }
 }
 
 /**
@@ -217,6 +218,7 @@ export class RunnerEngine {
     const player = state.player
 
     state.elapsed += dt
+    player.recovery = Math.max(0, player.recovery - dt)
     player.duckTime = Math.max(0, player.duckTime - dt)
     player.magnetTime = Math.max(0, player.magnetTime - dt)
     state.followerX += (player.visualX - state.followerX) * (1 - Math.exp(-3 * dt))
@@ -309,21 +311,29 @@ export class RunnerEngine {
           floor = GAME.roofHeight
           continue
         }
-        // An unprotected side or front hit ends the chase, even after a lane change.
+        // Side-entry below roof height counts as a hit as well.
       }
       if (obstacle.resolved || obstacle.z > GAME.hitZ) continue
       obstacle.resolved = true
       if (obstacle.lane !== player.lane) continue
       if (obstacle.jumpable && player.jumpY >= obstacle.clearance) continue
       if (obstacle.kind === 'banner' && player.duckTime > 0 && !player.airborne) continue
+      if (player.recovery > 0) continue
       if (player.shield) {
         player.shield = false
         this.createCrashSparks(player.lane)
         this.cue('land')
         continue
       }
-      this.crash(obstacle)
-      return
+      player.stumbles++
+      state.hitKind = obstacle.kind
+      if (player.stumbles >= GAME.maxStumbles) {
+        this.crash(obstacle)
+        return
+      }
+      player.recovery = GAME.stumbleRecovery
+      this.createCrashSparks(player.lane)
+      this.cue('land')
     }
     if (floor < player.floorY) {
       player.jumpY += player.floorY - floor
@@ -333,6 +343,19 @@ export class RunnerEngine {
       player.jumpY = Math.max(0, player.jumpY - (floor - player.floorY))
     }
     player.floorY = floor
+  }
+
+  getDuckHint(): DuckHint {
+    const { obstacles, player, speed, mode } = this.state
+    if (mode !== 'run') return null
+    let seconds = Infinity
+    for (const obstacle of obstacles) {
+      if (obstacle.kind === 'banner' && !obstacle.resolved && obstacle.lane === player.lane) {
+        seconds = Math.min(seconds, (obstacle.z - GAME.hitZ) / speed)
+      }
+    }
+    // "Now" fits inside the actual duck window, even if the player reacts immediately.
+    return seconds < GAME.duckSeconds - 0.1 ? 'now' : seconds < 1.6 ? 'prepare' : null
   }
 
   private moveCollectibles(move: number): void {

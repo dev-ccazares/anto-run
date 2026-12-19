@@ -25,6 +25,27 @@
   --animate-fade-up: fade-up 0.35s ease both;
 }
 
+:root[data-avatar='boy'] {
+  --color-cream: #edf7ff;
+  --color-ink: #1d4057;
+  --color-ink-soft: #48677d;
+  --color-blush-soft: #dff4ff;
+  --color-blush: #c1e6fb;
+  --color-blush-deep: #a4d1ea;
+  --color-rose: #65afd5;
+  --color-berry: #156286;
+  --color-berry-deep: #154960;
+  --color-mint: #b1ecdd;
+  --color-lilac: #d9eafe;
+  --color-butter: #ffedbf;
+  --color-sun: #e6a72c;
+  --color-focus: #00689e;
+}
+
+:root[data-avatar='boy'] :is(button, .home-panel, [role='status']) {
+  --tw-shadow-color: rgb(30 80 108 / 24%);
+}
+
 @keyframes pop {
   0% { transform: scale(1); }
   55% { transform: scale(1.12); }
@@ -166,7 +187,7 @@
     padding-inline: 0.9rem;
     border-radius: 1.15rem;
     font-size: 1.25rem;
-    box-shadow: 0 4px 0 #7e2355;
+    box-shadow: 0 4px 0 var(--color-berry-deep);
   }
 
   .home-actions > button:not(.play-btn) {

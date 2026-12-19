@@ -6,6 +6,7 @@ export type TallKind = 'bench' | 'planter'
 export type ObstacleKind = JumpableKind | TallKind | 'banner' | 'bus' | 'rampBus'
 export type Avatar = 'girl' | 'boy'
 export type Power = 'shield' | 'magnet'
+export type DuckHint = 'prepare' | 'now' | null
 export type DecorKind = 'tree' | 'bush' | 'flowers' | 'lamp'
 
 export type GameAction = 'left' | 'right' | 'jump' | 'down'
@@ -67,6 +68,8 @@ export interface Spark {
 }
 
 export interface PlayerState {
+  stumbles: number
+  recovery: number
   floorY: number
   duckTime: number
   magnetTime: number

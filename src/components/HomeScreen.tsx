@@ -183,14 +183,14 @@ function HowToModal({ onClose }: { onClose: () => void }) {
                 <ArrowRight className="size-5" aria-hidden="true" />
               </span>
             </span>
-            <span>Desliza el dedo a los lados para cambiar de carril. ¡El guardaparques te sigue!</span>
+            <span>Desliza a los lados para cambiar de carril. Tienes tres corazones: al tercer tropiezo te alcanza el guardaparques.</span>
           </li>
           <li className="flex items-center gap-3 rounded-2xl bg-white/80 p-3">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-lilac text-berry">
               <ArrowUp className="size-6" aria-hidden="true" />
             </span>
             <span>
-              Desliza hacia arriba para saltar charcos y conos. Hacia abajo te agachas bajo los banderines.
+              Desliza hacia arriba para saltar. ¿Ves la barra con flechas hacia abajo? Cuando diga «¡Agáchate!», desliza hacia abajo para pasar por debajo.
             </span>
           </li>
           <li className="flex items-center gap-3 rounded-2xl bg-white/80 p-3">

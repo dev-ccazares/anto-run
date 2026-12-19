@@ -185,10 +185,12 @@ describe('RunnerEngine obstacles and stars', () => {
     addObstacle('banner', 0, 1)
     advance(0.3)
     expect(engine.state.mode).toBe('run')
+    expect(engine.state.player.stumbles).toBe(0)
     advance(GAME.duckSeconds)
     addObstacle('banner', 0, 1)
     advance(0.3)
     expect(engine.state.hitKind).toBe('banner')
+    expect(engine.state.player.stumbles).toBe(1)
   })
 
   it('consumes one shield and attracts stars for a limited time', () => {
@@ -202,6 +204,7 @@ describe('RunnerEngine obstacles and stars', () => {
     advance(0.2)
     expect(engine.state.collectedStars).toBe(1)
     expect(engine.state.player.shield).toBe(false)
+    expect(engine.state.player.stumbles).toBe(0)
     expect(engine.state.player.magnetTime).toBeGreaterThan(7)
     engine.setPaused(true)
     const before = engine.state.player.magnetTime
@@ -234,8 +237,15 @@ describe('RunnerEngine obstacles and stars', () => {
     advance(0.2)
     expect(engine.state.hitKind).toBe('bus')
   })
-  it('crashes into a bench in the same lane exactly once', () => {
+  it('continues after two stumbles, is caught on the third and resets on replay', () => {
     const { engine, advance, addObstacle, gameOvers, cues } = startEngine()
+    for (let hit = 1; hit <= 2; hit++) {
+      addObstacle('bus', 0, 1)
+      advance(1)
+      expect(engine.state.player.stumbles).toBe(hit)
+      expect(engine.state.mode).toBe('run')
+      expect(gameOvers).toHaveLength(0)
+    }
     addObstacle('bench', 0, 2.2)
     advance(1)
     expect(engine.state.mode).toBe('over')
@@ -248,6 +258,23 @@ describe('RunnerEngine obstacles and stars', () => {
     advance(0.5)
     expect(engine.state.distance).toBe(distance)
     expect(gameOvers).toHaveLength(1)
+    engine.startRun()
+    expect(engine.state.player.stumbles).toBe(0)
+    expect(engine.state.player.recovery).toBe(0)
+  })
+
+  it('warns only in the banner lane and calls for a duck within the safe window', () => {
+    const { engine, advance, addObstacle } = startEngine()
+    addObstacle('banner', 1, 16)
+    expect(engine.getDuckHint()).toBeNull()
+    engine.input('right')
+    expect(engine.getDuckHint()).toBe('prepare')
+    advance(0.8)
+    expect(engine.getDuckHint()).toBe('now')
+    engine.input('down')
+    advance(0.8)
+    expect(engine.state.player.stumbles).toBe(0)
+    expect(engine.getDuckHint()).toBeNull()
   })
 
   it('dodges a bench by changing lanes', () => {
@@ -260,30 +287,33 @@ describe('RunnerEngine obstacles and stars', () => {
     expect(engine.state.distance).toBeGreaterThan(5)
   })
 
-  it('clears a puddle when jumping in time but crashes when grounded', () => {
+  it('clears a puddle when jumping in time but stumbles when grounded', () => {
     const jump = startEngine()
     jump.addObstacle('puddle', 0, 2.6)
     expect(jump.engine.input('jump')).toBe(true)
     jump.advance(0.6)
     expect(jump.gameOvers).toHaveLength(0)
     expect(jump.engine.state.mode).toBe('run')
+    expect(jump.engine.state.player.stumbles).toBe(0)
 
     const grounded = startEngine()
     grounded.addObstacle('puddle', 0, 2.6)
     grounded.advance(0.6)
-    expect(grounded.engine.state.mode).toBe('over')
+    expect(grounded.engine.state.mode).toBe('run')
+    expect(grounded.engine.state.player.stumbles).toBe(1)
     expect(grounded.engine.state.hitKind).toBe('puddle')
   })
 
-  it('crashes into a puddle when the jump is too low', () => {
+  it('stumbles into a puddle when the jump is too low', () => {
     const { engine, addObstacle, gameOvers } = startEngine()
     addObstacle('puddle', 0, 0.45)
     engine.state.player.airborne = true
     engine.state.player.jumpY = 0.1
     engine.state.player.vy = -2
     engine.update(0.01)
-    expect(gameOvers).toHaveLength(1)
-    expect(gameOvers[0]!.hitKind).toBe('puddle')
+    expect(gameOvers).toHaveLength(0)
+    expect(engine.state.hitKind).toBe('puddle')
+    expect(engine.state.player.stumbles).toBe(1)
   })
 
   it('cannot clear a tall obstacle by jumping', () => {
@@ -291,12 +321,14 @@ describe('RunnerEngine obstacles and stars', () => {
     addObstacle('planter', 0, 1.5)
     engine.input('jump')
     advance(0.4)
-    expect(engine.state.mode).toBe('over')
-    expect(gameOvers[0]!.hitKind).toBe('planter')
+    expect(gameOvers).toHaveLength(0)
+    expect(engine.state.hitKind).toBe('planter')
+    expect(engine.state.player.stumbles).toBe(1)
   })
 
   it('detects a crash even on a coarser step', () => {
     const { engine, addObstacle, gameOvers } = startEngine()
+    engine.state.player.stumbles = GAME.maxStumbles - 1
     addObstacle('bench', 0, 0.9)
     engine.update(0.05)
     expect(gameOvers).toHaveLength(1)
@@ -342,6 +374,7 @@ describe('RunnerEngine obstacles and stars', () => {
 
   it('cancels the run and emits a consistent final HUD value on crash', () => {
     const { engine, advance, addObstacle, addStar, hud, gameOvers } = startEngine()
+    engine.state.player.stumbles = GAME.maxStumbles - 1
     addStar(0, 0.8)
     addObstacle('bench', 0, 1.8)
     advance(0.5)

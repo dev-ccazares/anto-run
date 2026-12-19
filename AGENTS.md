@@ -82,7 +82,7 @@ src/
   near `GAME.groundStarHeight` or airborne within `GAME.starReach` of the jump
   arc height. Each star adds `starPoints` (10) and increments `score` and
   `collectedStars`.
-- Crash freezes the simulation (`mode: 'over'`), emits a final `onHud`, the
+- Unshielded collisions consume one of three hearts, with a brief recovery period. Only the third stumble lets the ranger catch the player and freezes the simulation (`mode: 'over'`), emitting a final `onHud`, the
   `crash` cue and `onGameOver(RunResult)`. `onGameOver` must fire exactly once
   per run.
 - `startRun()` resets the course, score, stars, chain and speed, emits HUD

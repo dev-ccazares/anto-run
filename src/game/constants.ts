@@ -15,6 +15,8 @@ export const GAME = {
   gravity: 14,
   fastFallVelocity: -8.5,
   duckSeconds: 0.85,
+  maxStumbles: 3,
+  stumbleRecovery: 0.75,
   magnetSeconds: 8,
   roofHeight: 1.48,
   busLength: 7,

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { Sparkles } from 'lucide-react'
 import { ControlPad } from './components/ControlPad'
 import { GameOverModal } from './components/GameOverModal'
@@ -11,6 +11,12 @@ import { applyPwaUpdate, updateAlreadyAttempted } from './services/pwa/register'
 import { useGameStore } from './stores/gameStore'
 
 export default function App() {
+  const avatar = useGameStore(s => s.avatar)
+  useLayoutEffect(() => {
+    document.documentElement.dataset.avatar = avatar
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--color-blush').trim()
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
+  }, [avatar])
   const screen = useGameStore((state) => state.screen)
   const soundOn = useGameStore((state) => state.soundOn)
   const lastRun = useGameStore((state) => state.lastRun)

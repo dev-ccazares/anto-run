@@ -1,11 +1,12 @@
 import { Home, RotateCcw, Sparkles, Star, Trophy } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { gameAudio } from '../game/audio'
 import type { ObstacleKind } from '../game/types'
 import { useGameStore } from '../stores/gameStore'
 import { formatNumber } from '../utils/format'
 
 const CRASH_LINES: Record<ObstacleKind, string> = {
-  banner: '¡Agáchate al pasar bajo el banderín!',
+  banner: '¡Agáchate al pasar bajo la barra con flechas!',
   bus: '¡Busca el bus que tiene rampa!',
   rampBus: '¡Entra por el principio de la rampa!',
   puddle: '¡Casi saltas el charco!',
@@ -19,7 +20,13 @@ export function GameOverModal() {
   const startGame = useGameStore((state) => state.startGame)
   const goHome = useGameStore((state) => state.goHome)
 
-  if (!lastRun) return null
+  const [showResult, setShowResult] = useState(false)
+  useEffect(() => {
+    // Leave the catch visible for a beat before putting the results over it.
+    const timer = window.setTimeout(() => setShowResult(true), 480)
+    return () => window.clearTimeout(timer)
+  }, [])
+  if (!lastRun || !showResult) return null
 
   const title =
     lastRun.score >= 300 ? '¡Increíble!' : lastRun.score >= 100 ? '¡Muy bien!' : '¡Buen intento!'
@@ -48,9 +55,9 @@ export function GameOverModal() {
         )}
 
         <h2 id="gameover-title" className="gameover-title text-3xl font-black text-berry">
-          {title}
+          ¡Te atrapó el guardaparques!
         </h2>
-        <p className="gameover-line mt-1 text-sm font-bold text-ink-soft">{line}</p>
+        <p className="gameover-line mt-1 text-sm font-bold text-ink-soft">{title} {line}</p>
 
         <p className="gameover-label mt-4 text-[0.65rem] font-black uppercase tracking-[0.2em] text-ink-soft">
           Puntos

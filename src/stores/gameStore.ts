@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Avatar, ObstacleKind, RunResult } from '../game/types'
+import type { Avatar, DuckHint, ObstacleKind, RunResult } from '../game/types'
 import {
   applyRunToRecords,
   loadRecords,
@@ -30,6 +30,8 @@ export interface LastRun {
 }
 
 interface GameStore {
+  stumbles: number
+  duckHint: DuckHint
   avatar: Avatar
   chooseAvatar: (avatar: Avatar) => void
   shield: boolean
@@ -54,7 +56,7 @@ interface GameStore {
   resumeGame: () => void
   pauseIfPlaying: () => void
   goHome: () => void
-  setHud: (score: number, stars: number, shield?: boolean, magnetSeconds?: number) => void
+  setHud: (score: number, stars: number, shield?: boolean, magnetSeconds?: number, stumbles?: number, duckHint?: DuckHint) => void
   finishRun: (result: RunResult) => void
   toggleSound: () => void
 
@@ -68,6 +70,8 @@ let pwaSubscribed = false
 
 export const useGameStore = create<GameStore>((set, get) => ({
   screen: 'menu',
+  stumbles: 0,
+  duckHint: null,
   avatar: loadAvatar(),
   chooseAvatar: avatar => { saveAvatar(avatar); set({ avatar }) },
   shield: false,
@@ -86,7 +90,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   updateMessage: null,
 
   startGame: () => {
-    set({ screen: 'playing', hudScore: 0, hudStars: 0, shield: false, magnetSeconds: 0, lastRun: null })
+    set({ screen: 'playing', hudScore: 0, hudStars: 0, shield: false, magnetSeconds: 0, stumbles: 0, duckHint: null, lastRun: null })
   },
 
   pauseGame: () => {
@@ -105,10 +109,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ screen: 'menu', lastRun: null })
   },
 
-  setHud: (score, stars, shield = false, magnetSeconds = 0) => {
+  setHud: (score, stars, shield = false, magnetSeconds = 0, stumbles = 0, duckHint = null) => {
     const state = get()
-    if (state.hudScore === score && state.hudStars === stars && shield === state.shield && magnetSeconds === state.magnetSeconds) return
-    set({ hudScore: score, hudStars: stars, shield, magnetSeconds })
+    if (state.hudScore === score && state.hudStars === stars && shield === state.shield && magnetSeconds === state.magnetSeconds && stumbles === state.stumbles && duckHint === state.duckHint) return
+    set({ hudScore: score, hudStars: stars, shield, magnetSeconds, stumbles, duckHint })
   },
 
   finishRun: (result) => {
