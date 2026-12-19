@@ -59,13 +59,7 @@ class GameAudio {
     const ctx = this.ensureContext()
     if (!ctx) return
     this.unlocked = true
-    if (ctx.state === 'suspended') {
-      ctx.resume().then(() => {
-        if (this.musicDesired) this.playLoop()
-      }).catch(() => undefined)
-    } else if (ctx.state === 'running') {
-      if (this.musicDesired) this.playLoop()
-    }
+    this.resumeAndPlay(ctx)
   }
 
   /** Force create context and unlock - call on any user interaction */
@@ -74,10 +68,38 @@ class GameAudio {
     const ctx = this.ensureContext()
     if (!ctx) return
     this.unlocked = true
+    this.resumeAndPlay(ctx)
+  }
+
+  private resumeAndPlay(ctx: AudioContext): void {
     if (ctx.state === 'suspended') {
       ctx.resume().then(() => {
         if (this.musicDesired) this.playLoop()
+        // Also play a test tone to verify audio works
+        this.playTestTone()
       }).catch(() => undefined)
+    } else if (ctx.state === 'running') {
+      if (this.musicDesired) this.playLoop()
+      this.playTestTone()
+    }
+  }
+
+  private playTestTone(): void {
+    if (!this.ctx || !this.master) return
+    try {
+      const osc = this.ctx.createOscillator()
+      const gain = this.ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.value = 880
+      gain.gain.setValueAtTime(0.001, this.ctx.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.15, this.ctx.currentTime + 0.01)
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2)
+      osc.connect(gain)
+      gain.connect(this.master)
+      osc.start()
+      osc.stop(this.ctx.currentTime + 0.25)
+    } catch {
+      // Ignore test tone errors
     }
   }
 
