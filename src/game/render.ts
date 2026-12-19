@@ -659,7 +659,7 @@ function drawBus(ctx: CanvasRenderingContext2D, cam: Camera, bus: Obstacle): voi
   const near = Math.max(z, -2.8)
   if (z + length < near) return
   type Corner = [x: number, depth: number, height: number]
-  const face = (color: string, corners: Corner[]) => {
+  const face = (color: string | CanvasGradient, corners: Corner[]) => {
     ctx.beginPath()
     corners.forEach(([x, depth, height], i) => {
       const p = project(cam, lane + x, depth, height)
@@ -703,14 +703,14 @@ function drawBus(ctx: CanvasRenderingContext2D, cam: Camera, bus: Obstacle): voi
   }
 }
 
-/** Aggressive bus that targets player lane with flashing lights. */
+/** Playful fast bus that targets player lane with cheerful flashing lights. */
 function drawAggroBus(ctx: CanvasRenderingContext2D, cam: Camera, bus: Obstacle, clock: number): void {
   const { lane, z } = bus
   const h = GAME.roofHeight, length = GAME.busLength
   const near = Math.max(z, -2.8)
   if (z + length < near) return
   type Corner = [x: number, depth: number, height: number]
-  const face = (color: string, corners: Corner[]) => {
+  const face = (color: string | CanvasGradient, corners: Corner[]) => {
     ctx.beginPath()
     corners.forEach(([x, depth, height], i) => {
       const p = project(cam, lane + x, depth, height)
@@ -723,15 +723,23 @@ function drawAggroBus(ctx: CanvasRenderingContext2D, cam: Camera, bus: Obstacle,
   }
   const far = z + length, w = 0.44
   const side = lane > 0 ? -w : w
-  // Darker, more menacing bus body
-  face('#2a1a2e', [[side,near,0.15],[side,far,0.15],[side,far,h],[side,near,h]])
-  face('#1a0f1e', [[-w,near,0.15],[-w,far,0.15],[-w,far,h],[-w,near,h]])
-  // Windows - fewer, more ominous
+  // Friendly bus body - game palette colors (cream/rose/mint)
+  const bodyGrad = ctx.createLinearGradient(0, 0, 0, h)
+  bodyGrad.addColorStop(0, '#fff4ed')
+  bodyGrad.addColorStop(0.5, '#ffeef8')
+  bodyGrad.addColorStop(1, '#fff0f5')
+  face(bodyGrad, [[side,near,0.15],[side,far,0.15],[side,far,h],[side,near,h]])
+  face(bodyGrad, [[-w,near,0.15],[-w,far,0.15],[-w,far,h],[-w,near,h]])
+  // Windows - cheerful and bright
   for (let d = z + 0.3; d + 0.6 < far; d += 1.2) {
     if (d < near) continue
-    face('#0a050a', [[side,d,0.72],[side,d+0.6,0.72],[side,d+0.6,1.25],[side,d,1.25]])
+    const windowGrad = ctx.createLinearGradient(0, 0.72, 0, 1.25)
+    windowGrad.addColorStop(0, 'rgba(255, 240, 250, 0.9)')
+    windowGrad.addColorStop(1, 'rgba(255, 220, 240, 0.7)')
+    face(windowGrad, [[side,d,0.72],[side,d+0.6,0.72],[side,d+0.6,1.25],[side,d,1.25]])
   }
-  face('#151018', [[-w,near,h],[w,near,h],[w,far,h],[-w,far,h]])
+  // Roof
+  face('#fff4ed', [[-w,near,h],[w,near,h],[w,far,h],[-w,far,h]])
   // Front details at nearest point
   if (near === z) {
     const p = project(cam, lane, z), k = p.k
@@ -740,37 +748,51 @@ function drawAggroBus(ctx: CanvasRenderingContext2D, cam: Camera, bus: Obstacle,
       ctx.fillStyle = color
       ctx.fill()
     }
-    rect(-0.38,0.28,0.16,0.28,'#1a0f1e')
-    rect(0.22,0.28,0.16,0.28,'#1a0f1e')
-    rect(-w,h,2*w,h-0.12,'#1a0f1e')
-    rect(-0.37,1.28,0.74,0.55,'#0a050a')
-    // Flashing lights on top - red/blue police style
+    // Headlights (friendly warm yellow)
+    rect(-0.38,0.28,0.16,0.28,'#ffd24a')
+    rect(0.22,0.28,0.16,0.28,'#ffd24a')
+    rect(-w,h,2*w,h-0.12,'#fff4ed')
+    rect(-0.37,1.28,0.74,0.55,'#fff0f5')
+    // Cheerful flashing lights on top - pink/mint alternating (game colors!)
     const flashCycle = Math.floor(clock * 4) % 2
     const leftLightOn = flashCycle === 0
     const rightLightOn = flashCycle === 1
-    // Left light (red)
-    ctx.fillStyle = leftLightOn ? '#ff2244' : '#4a1018'
-    rect(-0.35, 1.55, 0.14, 0.14, leftLightOn ? '#ff2244' : '#4a1018')
-    // Right light (blue)
-    ctx.fillStyle = rightLightOn ? '#2244ff' : '#10184a'
-    rect(0.21, 1.55, 0.14, 0.14, rightLightOn ? '#2244ff' : '#10184a')
-    // Light glow effect when on
+    // Left light (rose/pink)
+    const leftColor = leftLightOn ? '#f48eaa' : '#ffd0e5'
+    rect(-0.35, 1.55, 0.14, 0.14, leftColor)
+    // Right light (mint)
+    const rightColor = rightLightOn ? '#bcebc9' : '#d5f5e8'
+    rect(0.21, 1.55, 0.14, 0.14, rightColor)
+    // Light glow effect when on - soft game colors
     if (leftLightOn) {
       const glow = ctx.createRadialGradient(p.x - 0.28*k, p.y - 1.48*k, 0, p.x - 0.28*k, p.y - 1.48*k, 0.5*k)
-      glow.addColorStop(0, 'rgba(255,34,68,0.6)')
-      glow.addColorStop(1, 'rgba(255,34,68,0)')
+      glow.addColorStop(0, 'rgba(244,142,170,0.5)')
+      glow.addColorStop(1, 'rgba(244,142,170,0)')
       ctx.fillStyle = glow
       circlePath(ctx, p.x - 0.28*k, p.y - 1.48*k, 0.5*k)
       ctx.fill()
     }
     if (rightLightOn) {
       const glow = ctx.createRadialGradient(p.x + 0.28*k, p.y - 1.48*k, 0, p.x + 0.28*k, p.y - 1.48*k, 0.5*k)
-      glow.addColorStop(0, 'rgba(34,68,255,0.6)')
-      glow.addColorStop(1, 'rgba(34,68,255,0)')
+      glow.addColorStop(0, 'rgba(188,235,201,0.5)')
+      glow.addColorStop(1, 'rgba(188,235,201,0)')
       ctx.fillStyle = glow
       circlePath(ctx, p.x + 0.28*k, p.y - 1.48*k, 0.5*k)
       ctx.fill()
     }
+    // Cute smile on front
+    ctx.strokeStyle = '#a33270'
+    ctx.lineWidth = Math.max(1, 0.025 * k)
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.arc(p.x, p.y - 0.9*k, 0.15*k, Math.PI * 0.2, Math.PI * 0.8)
+    ctx.stroke()
+    // Blush cheeks
+    ctx.fillStyle = 'rgba(255, 143, 170, 0.4)'
+    circlePath(ctx, p.x - 0.18*k, p.y - 0.95*k, 0.04*k)
+    ctx.fill()
+    circlePath(ctx, p.x + 0.18*k, p.y - 0.95*k, 0.04*k)
+    ctx.fill()
   }
 }
 
@@ -794,17 +816,36 @@ function drawObstacle(
   groundShadow(ctx, p.x, p.y + 0.02 * k, 0.43 * k, 0.115 * k, 0.2)
   switch (obstacle.kind) {
     case 'banner':
-      ctx.fillStyle = '#aa7956'
-      for (const side of [-1, 1]) ctx.fillRect(p.x + side * 0.44*k - 0.025*k, p.y - 1.35*k, 0.05*k, 1.35*k)
-      ctx.fillStyle = '#49394a'
-      ctx.fillRect(p.x - 0.48*k, p.y - 1.48*k, 0.96*k, 0.55*k)
-      ctx.fillStyle = '#ffdf74'
-      ctx.fillRect(p.x - 0.48*k, p.y - 0.98*k, 0.96*k, 0.08*k)
-      // Repeated downward arrows leave a clearly visible opening below the bar.
+      // Friendly banner with game palette colors
+      // Posts
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = '#e8c5a0'
+        roundedPath(ctx, p.x + side * 0.44*k - 0.03*k, p.y - 1.35*k, 0.06*k, 1.35*k, 0.03*k)
+        ctx.fill()
+        // Post top decoration
+        ctx.fillStyle = '#f48eaa'
+        circlePath(ctx, p.x + side * 0.44*k, p.y - 1.38*k, 0.04*k)
+        ctx.fill()
+      }
+      // Crossbar
+      const barGrad = ctx.createLinearGradient(p.x - 0.48*k, 0, p.x + 0.48*k, 0)
+      barGrad.addColorStop(0, '#fff4ed')
+      barGrad.addColorStop(0.5, '#ffeef8')
+      barGrad.addColorStop(1, '#fff0f5')
+      ctx.fillStyle = barGrad
+      roundedPath(ctx, p.x - 0.48*k, p.y - 1.48*k, 0.96*k, 0.55*k, 0.1*k)
+      ctx.fill()
+      // Decorative stripe
+      ctx.fillStyle = '#ffd0e5'
+      roundedPath(ctx, p.x - 0.48*k, p.y - 1.05*k, 0.96*k, 0.08*k, 0.04*k)
+      ctx.fill()
+      // Downward arrows (duck hint) - game colors
       for (let i = 0; i < 3; i++) {
         const x = p.x + (i - 1) * 0.30*k
-        ctx.fillStyle = i === 1 ? '#ffdf74' : '#fffaf2'
-        ctx.fillRect(x - 0.05*k, p.y - 1.43*k, 0.10*k, 0.23*k)
+        const arrowColor = i === 1 ? '#f48eaa' : '#ffd0e5'
+        ctx.fillStyle = arrowColor
+        roundedPath(ctx, x - 0.06*k, p.y - 1.43*k, 0.12*k, 0.23*k, 0.03*k)
+        ctx.fill()
         ctx.beginPath()
         ctx.moveTo(x - 0.14*k, p.y - 1.23*k)
         ctx.lineTo(x + 0.14*k, p.y - 1.23*k)
@@ -1199,13 +1240,6 @@ function drawSnackCart(ctx: CanvasRenderingContext2D, x: number, y: number, k: n
   ctx.lineTo(x + flagWave, cartY - 0.68 * k)
   ctx.closePath()
   ctx.fill()
-
-  // "HELADOS" sign on front
-  ctx.fillStyle = '#e74c3c'
-  ctx.font = `bold ${Math.max(8, 0.12 * k)}px ui-rounded`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText('HELADOS', x, cartY + 0.55 * k)
 
   // Shadow under cart
   ctx.fillStyle = 'rgba(60, 100, 70, 0.18)'
