@@ -1,0 +1,316 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif;
+  --color-cream: #fff4ed;
+  --color-ink: #57364e;
+  --color-ink-soft: #8a6480;
+  --color-blush-soft: #ffe1ee;
+  --color-blush: #ffd0e5;
+  --color-blush-deep: #f3b6d1;
+  --color-rose: #f48eaa;
+  --color-berry: #a33270;
+  --color-berry-deep: #7e2355;
+  --color-mint: #bcebc9;
+  --color-mint-deep: #86c99b;
+  --color-lilac: #eae1ff;
+  --color-lilac-deep: #d6c8f2;
+  --color-butter: #fff0bc;
+  --color-sun: #ffd24a;
+  --color-peach: #ffe2cc;
+  --color-sky: #bfe6ff;
+  --color-focus: #8c54bd;
+  --animate-pop: pop 0.32s ease;
+  --animate-float: float 4s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.35s ease both;
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  55% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--color-cream);
+    overscroll-behavior: none;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-weight: 700;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 4px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Keep home-screen toasts clear of the title. */
+.home-toast {
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 6.4rem);
+}
+
+/*
+ * Phones held sideways (short viewports): the home panel becomes a compact
+ * horizontal bar so the runner in attract mode still has room on screen.
+ * Tablets and desktop keep the roomier vertical layout.
+ */
+@media (orientation: landscape) and (max-height: 560px) {
+  .home-toast {
+    top: calc(max(0.35rem, env(safe-area-inset-top)) + 2.7rem);
+  }
+
+  .toast-paused {
+    top: max(0.5rem, env(safe-area-inset-top));
+  }
+
+  .home-header {
+    padding-top: max(0.35rem, env(safe-area-inset-top));
+    gap: 0;
+  }
+
+  .home-kicker {
+    display: none;
+  }
+
+  .home-title {
+    font-size: clamp(1.6rem, 7vh, 2.1rem);
+  }
+
+  .home-panel-wrap {
+    padding-bottom: max(0.45rem, env(safe-area-inset-bottom));
+  }
+
+  .home-panel {
+    display: flex;
+    max-width: 44rem;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 1.5rem;
+  }
+
+  .home-actions {
+    min-width: 0;
+    flex: 1;
+    gap: 0.5rem;
+  }
+
+  .home-actions .play-btn {
+    min-height: 3.1rem;
+    padding-inline: 0.9rem;
+    border-radius: 1.15rem;
+    font-size: 1.25rem;
+    box-shadow: 0 4px 0 #7e2355;
+  }
+
+  .home-actions > button:not(.play-btn) {
+    min-height: 2.6rem;
+    width: 2.75rem;
+    border-radius: 0.95rem;
+  }
+
+  .home-stats {
+    margin-top: 0;
+    flex-flow: column nowrap;
+    flex-shrink: 0;
+    align-items: stretch;
+    gap: 0.3rem;
+    font-size: 0.75rem;
+  }
+
+  .home-stats .stat-chip {
+    justify-content: center;
+    white-space: nowrap;
+    padding: 0.25rem 0.6rem;
+  }
+
+  .pad-btn {
+    width: 3.9rem;
+    height: 3.9rem;
+  }
+
+  .pad-btn-jump {
+    width: 4.4rem;
+    height: 4.4rem;
+  }
+
+  /* Keep the Pause dialog compact so the toast and buttons fit on short screens. */
+  .pause-card {
+    max-width: 30rem;
+    padding: 0.95rem 1.4rem;
+    border-radius: 1.6rem;
+  }
+
+  .pause-card .pause-kicker {
+    font-size: 0.64rem;
+  }
+
+  .pause-card .pause-title {
+    margin-top: 0.1rem;
+    font-size: 1.85rem;
+  }
+
+  .pause-card .pause-copy {
+    margin-top: 0.2rem;
+    font-size: 0.8rem;
+  }
+
+  .pause-card .pause-primary {
+    margin-top: 0.7rem;
+    min-height: 3rem;
+    gap: 0.5rem;
+    border-radius: 1.4rem;
+    font-size: 1.35rem;
+  }
+
+  .pause-card .pause-primary svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .pause-card .pause-row {
+    margin-top: 0.5rem;
+  }
+
+  .pause-card .pause-row button {
+    min-height: 2.6rem;
+    font-size: 0.8rem;
+  }
+
+  .pause-card .pause-row svg {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+
+  /* Keep the Game Over dialog compact so both buttons fit on short screens. */
+  .gameover-card {
+    max-width: 30rem;
+    padding: 1rem 1.4rem;
+    border-radius: 1.6rem;
+  }
+
+  .gameover-card .gameover-badge {
+    margin-bottom: 0.3rem;
+    padding: 0.2rem 0.8rem;
+    font-size: 0.78rem;
+  }
+
+  .gameover-card .gameover-title {
+    font-size: 1.55rem;
+  }
+
+  .gameover-card .gameover-line {
+    margin-top: 0.1rem;
+    font-size: 0.8rem;
+  }
+
+  .gameover-card .gameover-label {
+    margin-top: 0.55rem;
+    font-size: 0.58rem;
+  }
+
+  .gameover-card .gameover-score {
+    font-size: 2.7rem;
+  }
+
+  .gameover-card .gameover-chips {
+    margin-top: 0.5rem;
+    font-size: 0.78rem;
+  }
+
+  .gameover-card .gameover-record {
+    margin-top: 0.4rem;
+    font-size: 0.78rem;
+  }
+
+  .gameover-card .gameover-primary {
+    margin-top: 0.65rem;
+    min-height: 3rem;
+    gap: 0.5rem;
+    border-radius: 1.4rem;
+    font-size: 1.3rem;
+  }
+
+  .gameover-card .gameover-primary svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .gameover-card .gameover-secondary {
+    margin-top: 0.45rem;
+    min-height: 2.6rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* Roomier controls on tablets and larger screens. */
+@media (min-width: 768px) and (min-height: 561px) {
+  .home-panel {
+    padding: 1.25rem;
+  }
+
+  .pad-btn {
+    width: 5.25rem;
+    height: 5.25rem;
+  }
+
+  .pad-btn-jump {
+    width: 6rem;
+    height: 6rem;
+  }
+}

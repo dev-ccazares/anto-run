@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfe6ff"/>
+      <stop offset=".55" stop-color="#ffe1ee"/>
+      <stop offset="1" stop-color="#ffd0e5"/>
+    </linearGradient>
+    <linearGradient id="path" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8f1"/>
+      <stop offset="1" stop-color="#ffe3cf"/>
+    </linearGradient>
+    <linearGradient id="starFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3ad"/>
+      <stop offset=".55" stop-color="#ffd24a"/>
+      <stop offset="1" stop-color="#ffb52e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#fff0bc" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#fff0bc" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <circle cx="408" cy="98" r="54" fill="#ffe27a"/>
+  <circle cx="396" cy="86" r="34" fill="#fff2b8"/>
+  <g fill="#ffffff" opacity=".88">
+    <ellipse cx="116" cy="112" rx="54" ry="22"/>
+    <ellipse cx="156" cy="98" rx="38" ry="20"/>
+    <ellipse cx="78" cy="104" rx="30" ry="16"/>
+  </g>
+  <path d="M0 292c78-54 162-62 256-22 94-40 178-32 256 22v220H0z" fill="#bfe5c2"/>
+  <path d="M0 330c84-38 168-40 256-4 88-36 172-34 256 4v182H0z" fill="#a6d9ad"/>
+  <path d="M256.0 322.0 L428.0 512.0 L84.0 512.0 Z" fill="#f2b3cf"/>
+  <path d="M256.0 334.0 L404.0 512.0 L108.0 512.0 Z" fill="url(#path)"/>
+  <g fill="#f0a4c4"><path d="M240.3 380.0 L247.3 380.0 L241.8 408.0 L230.4 408.0 Z"/><path d="M264.7 380.0 L271.7 380.0 L281.6 408.0 L270.2 408.0 Z"/><path d="M222.5 430.0 L237.5 430.0 L229.6 470.0 L208.3 470.0 Z"/><path d="M274.5 430.0 L289.5 430.0 L303.7 470.0 L282.4 470.0 Z"/><path d="M202.6 486.0 L226.5 486.0 L221.3 512.0 L193.3 512.0 Z"/><path d="M285.5 486.0 L309.4 486.0 L318.7 512.0 L290.7 512.0 Z"/></g>
+  <circle cx="256" cy="244" r="178" fill="url(#glow)"/>
+  <path d="M256.0 122.0 L288.9 198.7 L372.0 206.3 L309.3 261.3 L327.7 342.7 L256.0 300.0 L184.3 342.7 L202.7 261.3 L140.0 206.3 L223.1 198.7 Z" fill="url(#starFill)" stroke="#e39a22" stroke-width="13" stroke-linejoin="round"/>
+  <ellipse cx="224" cy="196" rx="19" ry="12" fill="#ffffff" opacity=".82" transform="rotate(-28 224 196)"/>
+</svg>

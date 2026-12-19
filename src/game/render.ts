@@ -1,0 +1,1103 @@
+import { GAME } from './constants'
+import type {
+  Collectible,
+  DecorItem,
+  EngineState,
+  Obstacle,
+  Spark,
+} from './types'
+
+export interface Viewport {
+  width: number
+  height: number
+}
+
+interface Camera {
+  width: number
+  height: number
+  cx: number
+  horizonY: number
+  baseY: number
+  drop: number
+  laneSpread: number
+  attract: boolean
+}
+
+interface Projection {
+  x: number
+  y: number
+  /** Pixels per world unit at this depth. */
+  k: number
+  s: number
+}
+
+const TAU = Math.PI * 2
+
+export function computeCamera(width: number, height: number, attract: boolean): Camera {
+  const short = height < 560
+  const horizonY = height * (attract ? 0.3 : 0.34)
+  const baseY = height * (attract ? 0.6 : short ? 0.78 : 0.84)
+  const laneSpread = Math.min(
+    width * (attract ? 0.24 : 0.255),
+    height * (attract ? 0.13 : short ? 0.14 : 0.155),
+  )
+  return {
+    width,
+    height,
+    cx: width / 2,
+    horizonY,
+    baseY,
+    drop: baseY - horizonY,
+    laneSpread,
+    attract,
+  }
+}
+
+function project(cam: Camera, xLane: number, z: number, heightWorld = 0): Projection {
+  const s = GAME.camZ / (Math.max(z, -GAME.camZ + 0.4) + GAME.camZ)
+  return {
+    x: cam.cx + xLane * cam.laneSpread * s,
+    y: cam.horizonY + cam.drop * s - heightWorld * cam.laneSpread * s,
+    k: cam.laneSpread * s,
+    s,
+  }
+}
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value))
+}
+
+function roundedPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  ctx.beginPath()
+  const radius = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2))
+  ctx.roundRect(x, y, w, h, radius)
+}
+
+function circlePath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  ctx.beginPath()
+  ctx.arc(x, y, Math.max(0, r), 0, TAU)
+}
+
+function ellipsePath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  rotation = 0,
+): void {
+  ctx.beginPath()
+  ctx.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), rotation, 0, TAU)
+}
+
+function starPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  outer: number,
+  inner: number,
+  points = 5,
+  rotation = -Math.PI / 2,
+): void {
+  ctx.beginPath()
+  for (let i = 0; i < points * 2; i += 1) {
+    const radius = i % 2 === 0 ? outer : inner
+    const angle = rotation + (i * Math.PI) / points
+    const px = x + Math.cos(angle) * radius
+    const py = y + Math.sin(angle) * radius
+    if (i === 0) ctx.moveTo(px, py)
+    else ctx.lineTo(px, py)
+  }
+  ctx.closePath()
+}
+
+// -------------------------------------------------------------------- scene
+
+export function drawScene(
+  ctx: CanvasRenderingContext2D,
+  view: Viewport,
+  state: EngineState,
+): void {
+  const cam = computeCamera(view.width, view.height, state.mode === 'attract')
+
+  ctx.save()
+  drawSky(ctx, cam, state.clock)
+  drawHills(ctx, cam)
+  drawGround(ctx, cam)
+  drawGrassStreaks(ctx, cam, state.distance)
+  drawTrack(ctx, cam, state.distance)
+
+  type Item = { z: number; draw: () => void }
+  const items: Item[] = []
+
+  for (const decor of state.decor) {
+    items.push({ z: decor.z, draw: () => drawDecor(ctx, cam, decor, state.clock) })
+  }
+  for (const obstacle of state.obstacles) {
+    items.push({ z: obstacle.z, draw: () => drawObstacle(ctx, cam, obstacle) })
+  }
+  for (const star of state.collectibles) {
+    if (star.collected) continue
+    items.push({ z: star.z, draw: () => drawCollectible(ctx, cam, star, state.clock) })
+  }
+  for (const spark of state.sparks) {
+    items.push({ z: spark.z, draw: () => drawSpark(ctx, cam, spark, state.clock) })
+  }
+
+  items.sort((a, b) => b.z - a.z)
+  for (const item of items) item.draw()
+
+  drawPlayer(ctx, cam, state)
+  drawSoftVignette(ctx, cam)
+  ctx.restore()
+}
+
+function drawSky(ctx: CanvasRenderingContext2D, cam: Camera, clock: number): void {
+  const sky = ctx.createLinearGradient(0, 0, 0, cam.horizonY)
+  sky.addColorStop(0, '#9fd6ff')
+  sky.addColorStop(0.55, '#d6efff')
+  sky.addColorStop(1, '#ffe4ee')
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, cam.width, cam.horizonY + 2)
+
+  // Sun with a soft glow.
+  const sunX = cam.width * 0.8
+  const sunY = cam.horizonY * 0.34
+  const sunR = Math.max(22, Math.min(cam.width, cam.height * 1.2) * 0.058)
+  const glow = ctx.createRadialGradient(sunX, sunY, sunR * 0.4, sunX, sunY, sunR * 3)
+  glow.addColorStop(0, 'rgba(255, 236, 160, 0.75)')
+  glow.addColorStop(1, 'rgba(255, 236, 160, 0)')
+  ctx.fillStyle = glow
+  circlePath(ctx, sunX, sunY, sunR * 3)
+  ctx.fill()
+  ctx.fillStyle = '#ffe27a'
+  circlePath(ctx, sunX, sunY, sunR)
+  ctx.fill()
+  ctx.fillStyle = '#fff2b8'
+  circlePath(ctx, sunX - sunR * 0.18, sunY - sunR * 0.18, sunR * 0.62)
+  ctx.fill()
+
+  // Slow clouds.
+  const cloudSpan = cam.width + 280
+  for (let i = 0; i < 5; i += 1) {
+    const drift = clock * (4.5 + i * 1.4)
+    const base = (i * 0.23 + 0.06) * cam.width
+    const x = ((base + drift) % cloudSpan) - 140
+    const y = cam.horizonY * (0.18 + (i % 3) * 0.17)
+    const r = Math.max(11, Math.min(cam.width, cam.height) * 0.036) * (0.75 + (i % 2) * 0.35)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.86)'
+    ellipsePath(ctx, x, y, r * 1.25, r * 0.55)
+    ctx.fill()
+    ellipsePath(ctx, x - r * 0.85, y + r * 0.16, r * 0.72, r * 0.4)
+    ctx.fill()
+    ellipsePath(ctx, x + r * 0.82, y + r * 0.12, r * 0.78, r * 0.42)
+    ctx.fill()
+    ellipsePath(ctx, x + r * 0.12, y - r * 0.34, r * 0.7, r * 0.5)
+    ctx.fill()
+  }
+}
+
+function hillCrest(u: number, amplitude: number, phase: number): number {
+  return (
+    amplitude *
+    (0.55 + 0.27 * Math.sin(u * 8.5 + phase) + 0.18 * Math.sin(u * 17 + phase * 1.7))
+  )
+}
+
+function drawHills(ctx: CanvasRenderingContext2D, cam: Camera): void {
+  const layers = [
+    { color: '#d3edd7', amplitude: cam.height * 0.075, phase: 0.6 },
+    { color: '#bfe4c2', amplitude: cam.height * 0.045, phase: 2.4 },
+  ]
+  const segments = 56
+  for (const layer of layers) {
+    ctx.fillStyle = layer.color
+    ctx.beginPath()
+    ctx.moveTo(0, cam.horizonY + 4)
+    for (let i = 0; i <= segments; i += 1) {
+      const u = i / segments
+      const x = u * cam.width
+      const y = cam.horizonY - hillCrest(u, layer.amplitude, layer.phase)
+      ctx.lineTo(x, y)
+    }
+    ctx.lineTo(cam.width, cam.horizonY + 4)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  // A few tiny distant trees along the front hill.
+  ctx.fillStyle = 'rgba(140, 199, 152, 0.85)'
+  for (let i = 0; i < 18; i += 1) {
+    const u = (i + 0.5) / 18
+    const x = u * cam.width + Math.sin(i * 12.3) * 12
+    const y =
+      cam.horizonY - hillCrest(u, cam.height * 0.045, 2.4) - (i % 3) * cam.height * 0.006
+    const r = Math.max(3, cam.height * (0.006 + (i % 3) * 0.0022))
+    circlePath(ctx, x, y, r)
+    ctx.fill()
+    ctx.fillRect(x - 1, y, 2, r * 0.9)
+  }
+
+  // Warm haze at the horizon.
+  const haze = ctx.createLinearGradient(0, cam.horizonY - cam.height * 0.05, 0, cam.horizonY + cam.height * 0.03)
+  haze.addColorStop(0, 'rgba(255, 244, 237, 0)')
+  haze.addColorStop(0.6, 'rgba(255, 244, 237, 0.42)')
+  haze.addColorStop(1, 'rgba(255, 244, 237, 0)')
+  ctx.fillStyle = haze
+  ctx.fillRect(0, cam.horizonY - cam.height * 0.05, cam.width, cam.height * 0.08)
+}
+
+function drawGround(ctx: CanvasRenderingContext2D, cam: Camera): void {
+  const ground = ctx.createLinearGradient(0, cam.horizonY, 0, cam.height)
+  ground.addColorStop(0, '#c4e7c1')
+  ground.addColorStop(1, '#98d3a1')
+  ctx.fillStyle = ground
+  ctx.fillRect(0, cam.horizonY, cam.width, cam.height - cam.horizonY)
+}
+
+/** Thin moving patches on the grass that sell the sense of speed. */
+function drawGrassStreaks(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  distance: number,
+): void {
+  const period = 2.9
+  const length = 1.35
+  const lanes = [-3.65, -2.85, -2.2, 2.2, 2.85, 3.65]
+  const from = Math.floor((distance - 2) / period)
+  const to = Math.floor((distance + 27) / period)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)'
+  for (const lane of lanes) {
+    const offset = Math.abs(lane) * 0.37
+    for (let n = from; n <= to; n += 1) {
+      const zNear = n * period + offset - distance
+      const zFar = zNear + length
+      if (zFar < -2 || zNear > 28) continue
+      groundQuad(ctx, cam, lane, 0.11, zNear, zFar)
+    }
+  }
+}
+
+function groundQuad(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  xCenter: number,
+  halfWidth: number,
+  zNear: number,
+  zFar: number,
+): void {
+  const near = project(cam, xCenter, zNear)
+  const far = project(cam, xCenter, zFar)
+  const wn = halfWidth * near.k
+  const wf = halfWidth * far.k
+  ctx.beginPath()
+  ctx.moveTo(near.x - wn, near.y)
+  ctx.lineTo(near.x + wn, near.y)
+  ctx.lineTo(far.x + wf, far.y)
+  ctx.lineTo(far.x - wf, far.y)
+  ctx.closePath()
+  ctx.fill()
+}
+
+function corridorPath(ctx: CanvasRenderingContext2D, cam: Camera, halfWidth: number): void {
+  const sBottom = (cam.height - cam.horizonY) / cam.drop
+  const bottomHalf = halfWidth * cam.laneSpread * sBottom
+  ctx.beginPath()
+  ctx.moveTo(cam.cx, cam.horizonY)
+  ctx.lineTo(cam.cx + bottomHalf, cam.height)
+  ctx.lineTo(cam.cx - bottomHalf, cam.height)
+  ctx.closePath()
+}
+
+function drawTrack(ctx: CanvasRenderingContext2D, cam: Camera, distance: number): void {
+  ctx.fillStyle = '#f2b3cf'
+  corridorPath(ctx, cam, 1.82)
+  ctx.fill()
+
+  const path = ctx.createLinearGradient(0, cam.horizonY, 0, cam.height)
+  path.addColorStop(0, '#fff7ef')
+  path.addColorStop(1, '#ffe5d2')
+  ctx.fillStyle = path
+  corridorPath(ctx, cam, 1.7)
+  ctx.fill()
+
+  // Soft band of light down the middle of the path.
+  const sheen = ctx.createLinearGradient(cam.cx - cam.laneSpread * 0.6, 0, cam.cx + cam.laneSpread * 0.6, 0)
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0)')
+  sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.32)')
+  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)')
+  ctx.fillStyle = sheen
+  corridorPath(ctx, cam, 1.12)
+  ctx.fill()
+
+  // Dashed lane dividers.
+  const period = 2.6
+  const length = 1.15
+  const from = Math.floor((distance - 2.2) / period)
+  const to = Math.floor((distance + 27) / period)
+  ctx.fillStyle = '#f0a4c4'
+  for (const side of [-0.5, 0.5]) {
+    for (let n = from; n <= to; n += 1) {
+      const zNear = n * period - distance
+      const zFar = zNear + length
+      if (zFar < -2.2 || zNear > 28) continue
+      groundQuad(ctx, cam, side, 0.048, zNear, zFar)
+    }
+  }
+
+  // Tiny decorative edge dots, like painted stones along the path.
+  ctx.fillStyle = '#f7c9dc'
+  for (const side of [-1.7, 1.7]) {
+    for (let n = from; n <= to; n += 1) {
+      const z = n * period + 1.1 - distance
+      if (z < -1.5 || z > 26) continue
+      const p = project(cam, side, z)
+      circlePath(ctx, p.x, p.y, Math.max(1, 0.06 * p.k))
+      ctx.fill()
+    }
+  }
+}
+
+function drawSoftVignette(ctx: CanvasRenderingContext2D, cam: Camera): void {
+  const vignette = ctx.createRadialGradient(
+    cam.width / 2,
+    cam.height * 0.55,
+    Math.min(cam.width, cam.height) * 0.32,
+    cam.width / 2,
+    cam.height * 0.55,
+    Math.max(cam.width, cam.height) * 0.78,
+  )
+  vignette.addColorStop(0, 'rgba(87, 54, 78, 0)')
+  vignette.addColorStop(1, 'rgba(87, 54, 78, 0.14)')
+  ctx.fillStyle = vignette
+  ctx.fillRect(0, 0, cam.width, cam.height)
+}
+
+// -------------------------------------------------------------------- decor
+
+function groundShadow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  alpha = 0.14,
+): void {
+  ctx.fillStyle = `rgba(60, 100, 70, ${alpha})`
+  ellipsePath(ctx, x, y, rx, ry)
+  ctx.fill()
+}
+
+function drawDecor(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  decor: DecorItem,
+  clock: number,
+): void {
+  const p = project(cam, decor.x, decor.z)
+  if (p.k < 0.6) return
+  switch (decor.kind) {
+    case 'tree':
+      drawTree(ctx, p.x, p.y, p.k, decor.variant, clock)
+      break
+    case 'bush':
+      drawBush(ctx, p.x, p.y, p.k, decor.variant)
+      break
+    case 'flowers':
+      drawFlowers(ctx, p.x, p.y, p.k, decor.variant, decor.flip)
+      break
+    case 'lamp':
+      drawLamp(ctx, p.x, p.y, p.k)
+      break
+  }
+}
+
+function drawTree(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  k: number,
+  variant: number,
+  clock: number,
+): void {
+  const sc = 0.88 + variant * 0.32
+  const kk = k * sc
+  const sway = Math.sin(clock * 1.2 + variant * 9) * 0.035 * kk
+  groundShadow(ctx, x, y + 0.02 * kk, 0.5 * kk, 0.13 * kk, 0.2)
+
+  // Trunk.
+  ctx.fillStyle = '#b9805f'
+  roundedPath(ctx, x - 0.085 * kk, y - 0.98 * kk, 0.17 * kk, 1.0 * kk, 0.07 * kk)
+  ctx.fill()
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
+  roundedPath(ctx, x - 0.06 * kk, y - 0.94 * kk, 0.05 * kk, 0.86 * kk, 0.03 * kk)
+  ctx.fill()
+
+  // Blossom canopy.
+  const cx = x + sway
+  const cy = y - 1.42 * kk
+  ctx.fillStyle = '#eb92b6'
+  circlePath(ctx, cx - 0.34 * kk, cy + 0.14 * kk, 0.38 * kk)
+  ctx.fill()
+  circlePath(ctx, cx + 0.35 * kk, cy + 0.08 * kk, 0.4 * kk)
+  ctx.fill()
+  circlePath(ctx, cx, cy + 0.22 * kk, 0.42 * kk)
+  ctx.fill()
+  ctx.fillStyle = '#f8b4d0'
+  circlePath(ctx, cx, cy - 0.14 * kk, 0.44 * kk)
+  ctx.fill()
+  circlePath(ctx, cx - 0.24 * kk, cy - 0.02 * kk, 0.3 * kk)
+  ctx.fill()
+  circlePath(ctx, cx + 0.22 * kk, cy - 0.06 * kk, 0.3 * kk)
+  ctx.fill()
+  ctx.fillStyle = 'rgba(255, 224, 237, 0.9)'
+  circlePath(ctx, cx - 0.2 * kk, cy - 0.24 * kk, 0.13 * kk)
+  ctx.fill()
+  circlePath(ctx, cx + 0.12 * kk, cy - 0.32 * kk, 0.1 * kk)
+  ctx.fill()
+  circlePath(ctx, cx + 0.3 * kk, cy - 0.02 * kk, 0.08 * kk)
+  ctx.fill()
+}
+
+function drawBush(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  k: number,
+  variant: number,
+): void {
+  const sc = 0.85 + variant * 0.4
+  const kk = k * sc
+  groundShadow(ctx, x, y + 0.01 * kk, 0.42 * kk, 0.1 * kk, 0.18)
+  ctx.fillStyle = '#7cc796'
+  circlePath(ctx, x - 0.22 * kk, y - 0.17 * kk, 0.24 * kk)
+  ctx.fill()
+  circlePath(ctx, x + 0.22 * kk, y - 0.15 * kk, 0.23 * kk)
+  ctx.fill()
+  circlePath(ctx, x, y - 0.27 * kk, 0.28 * kk)
+  ctx.fill()
+  ctx.fillStyle = '#a7dfb2'
+  circlePath(ctx, x - 0.1 * kk, y - 0.3 * kk, 0.15 * kk)
+  ctx.fill()
+  circlePath(ctx, x + 0.14 * kk, y - 0.22 * kk, 0.13 * kk)
+  ctx.fill()
+  // Tiny blossoms.
+  const dots: Array<[number, number, string]> = [
+    [-0.2, -0.2, '#fff4ed'],
+    [0.06, -0.36, '#ffd0e5'],
+    [0.24, -0.17, '#fff0bc'],
+  ]
+  for (const [dx, dy, color] of dots) {
+    ctx.fillStyle = color
+    circlePath(ctx, x + dx * kk, y + dy * kk, 0.055 * kk)
+    ctx.fill()
+  }
+}
+
+function drawFlowers(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  k: number,
+  variant: number,
+  flip: boolean,
+): void {
+  const sc = 0.85 + variant * 0.35
+  const kk = k * sc
+  const dir = flip ? -1 : 1
+  groundShadow(ctx, x, y + 0.01 * kk, 0.32 * kk, 0.08 * kk, 0.15)
+  const palette = ['#f48eaa', '#ffd76a', '#c9b6f5']
+  const stems: Array<[number, number, number]> = [
+    [-0.17, 0.34, -0.06],
+    [0.0, 0.46, 0.02],
+    [0.17, 0.3, 0.08],
+  ]
+  stems.forEach(([dx, height, lean], index) => {
+    const topX = x + (dx + lean * dir) * kk
+    const topY = y - height * kk
+    const baseX = x + dx * kk
+    ctx.strokeStyle = '#62b97d'
+    ctx.lineWidth = Math.max(1, 0.038 * kk)
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.moveTo(baseX, y)
+    ctx.quadraticCurveTo(baseX, y - height * kk * 0.5, topX, topY)
+    ctx.stroke()
+    // Leaf.
+    ctx.fillStyle = '#8fd3a0'
+    ellipsePath(
+      ctx,
+      baseX + (0.08 + index * 0.015) * kk * dir,
+      y - height * kk * 0.42,
+      0.085 * kk,
+      0.04 * kk,
+      -0.6 * dir,
+    )
+    ctx.fill()
+    // Petals.
+    const color = palette[index % palette.length]!
+    ctx.fillStyle = color
+    for (let petal = 0; petal < 5; petal += 1) {
+      const angle = (petal / 5) * TAU + index * 0.4
+      circlePath(ctx, topX + Math.cos(angle) * 0.07 * kk, topY + Math.sin(angle) * 0.07 * kk, 0.062 * kk)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#fff4ed'
+    circlePath(ctx, topX, topY, 0.045 * kk)
+    ctx.fill()
+  })
+}
+
+function drawLamp(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  groundShadow(ctx, x, y + 0.02 * k, 0.2 * k, 0.07 * k, 0.18)
+  ctx.fillStyle = '#9d7d98'
+  roundedPath(ctx, x - 0.04 * k, y - 1.52 * k, 0.08 * k, 1.52 * k, 0.035 * k)
+  ctx.fill()
+  ctx.fillStyle = '#b090aa'
+  roundedPath(ctx, x - 0.12 * k, y - 0.1 * k, 0.24 * k, 0.1 * k, 0.05 * k)
+  ctx.fill()
+
+  const glow = ctx.createRadialGradient(x, y - 1.68 * k, 0.02 * k, x, y - 1.68 * k, 0.42 * k)
+  glow.addColorStop(0, 'rgba(255, 236, 150, 0.6)')
+  glow.addColorStop(1, 'rgba(255, 236, 150, 0)')
+  ctx.fillStyle = glow
+  circlePath(ctx, x, y - 1.68 * k, 0.42 * k)
+  ctx.fill()
+
+  ctx.fillStyle = '#ffe38a'
+  ctx.strokeStyle = '#ecc35e'
+  ctx.lineWidth = Math.max(1, 0.028 * k)
+  circlePath(ctx, x, y - 1.66 * k, 0.15 * k)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)'
+  circlePath(ctx, x - 0.05 * k, y - 1.71 * k, 0.045 * k)
+  ctx.fill()
+  ctx.fillStyle = '#9d7d98'
+  roundedPath(ctx, x - 0.13 * k, y - 1.86 * k, 0.26 * k, 0.07 * k, 0.035 * k)
+  ctx.fill()
+}
+
+// ---------------------------------------------------------------- obstacles
+
+function drawObstacle(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  obstacle: Obstacle,
+): void {
+  const p = project(cam, obstacle.lane, obstacle.z)
+  const k = p.k
+  if (k < 0.5) return
+  groundShadow(ctx, p.x, p.y + 0.02 * k, 0.43 * k, 0.115 * k, 0.2)
+  switch (obstacle.kind) {
+    case 'puddle':
+      drawPuddle(ctx, p.x, p.y, k)
+      break
+    case 'cone':
+      drawCone(ctx, p.x, p.y, k)
+      break
+    case 'bench':
+      drawBench(ctx, p.x, p.y, k)
+      break
+    case 'planter':
+      drawPlanter(ctx, p.x, p.y, k)
+      break
+  }
+}
+
+function drawPuddle(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  ctx.fillStyle = '#a5d7f6'
+  ctx.strokeStyle = '#79bdea'
+  ctx.lineWidth = Math.max(1, 0.032 * k)
+  ellipsePath(ctx, x, y - 0.05 * k, 0.42 * k, 0.14 * k)
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.fillStyle = 'rgba(124, 190, 236, 0.55)'
+  ellipsePath(ctx, x - 0.04 * k, y - 0.045 * k, 0.25 * k, 0.078 * k)
+  ctx.fill()
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)'
+  ellipsePath(ctx, x - 0.14 * k, y - 0.095 * k, 0.1 * k, 0.032 * k, -0.15)
+  ctx.fill()
+  ellipsePath(ctx, x + 0.15 * k, y - 0.03 * k, 0.05 * k, 0.018 * k)
+  ctx.fill()
+}
+
+function drawCone(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  const w = 0.52 * k
+  const bodyH = 0.68 * k
+  const baseTop = y - 0.09 * k
+  const apexY = y - bodyH
+
+  // Base plate.
+  ctx.fillStyle = '#e9813f'
+  roundedPath(ctx, x - w * 0.56, y - 0.11 * k, w * 1.12, 0.11 * k, 0.045 * k)
+  ctx.fill()
+
+  // Cone body.
+  const body = () => {
+    ctx.beginPath()
+    ctx.moveTo(x - w * 0.38, baseTop)
+    ctx.lineTo(x - 0.045 * k, apexY + 0.02 * k)
+    ctx.quadraticCurveTo(x, apexY - 0.02 * k, x + 0.045 * k, apexY + 0.02 * k)
+    ctx.lineTo(x + w * 0.38, baseTop)
+    ctx.quadraticCurveTo(x, baseTop + 0.03 * k, x - w * 0.38, baseTop)
+    ctx.closePath()
+  }
+
+  const coneGradient = ctx.createLinearGradient(x - w * 0.4, 0, x + w * 0.4, 0)
+  coneGradient.addColorStop(0, '#ffb27a')
+  coneGradient.addColorStop(0.55, '#ff9a57')
+  coneGradient.addColorStop(1, '#f0823f')
+  body()
+  ctx.fillStyle = coneGradient
+  ctx.fill()
+
+  ctx.save()
+  body()
+  ctx.clip()
+  ctx.fillStyle = '#fff4ed'
+  ctx.fillRect(x - w, y - 0.38 * k, w * 2, 0.115 * k)
+  ctx.restore()
+
+  body()
+  ctx.strokeStyle = '#d97434'
+  ctx.lineWidth = Math.max(1, 0.028 * k)
+  ctx.lineJoin = 'round'
+  ctx.stroke()
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
+  roundedPath(ctx, x - 0.045 * k, apexY + 0.08 * k, 0.035 * k, 0.16 * k, 0.017 * k)
+  ctx.fill()
+}
+
+function drawBench(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  const w = 0.86 * k
+  const left = x - w / 2
+  const topY = y - 0.84 * k
+
+  // Legs.
+  ctx.fillStyle = '#8f5f45'
+  roundedPath(ctx, left + 0.08 * k, y - 0.36 * k, 0.1 * k, 0.36 * k, 0.04 * k)
+  ctx.fill()
+  roundedPath(ctx, left + w - 0.18 * k, y - 0.36 * k, 0.1 * k, 0.36 * k, 0.04 * k)
+  ctx.fill()
+
+  // Backrest.
+  ctx.fillStyle = '#eeb98d'
+  ctx.strokeStyle = '#c48a63'
+  ctx.lineWidth = Math.max(1, 0.026 * k)
+  roundedPath(ctx, left + 0.04 * k, topY, w - 0.08 * k, 0.36 * k, 0.08 * k)
+  ctx.fill()
+  ctx.stroke()
+  ctx.strokeStyle = '#d29a70'
+  ctx.lineWidth = Math.max(1, 0.03 * k)
+  ctx.lineCap = 'round'
+  for (const frac of [0.33, 0.62]) {
+    ctx.beginPath()
+    ctx.moveTo(left + 0.13 * k, topY + 0.36 * k * frac)
+    ctx.lineTo(left + w - 0.13 * k, topY + 0.36 * k * frac)
+    ctx.stroke()
+  }
+  // Cute heart carved in the middle slat.
+  ctx.fillStyle = '#e17f9d'
+  circlePath(ctx, x - 0.035 * k, topY + 0.235 * k, 0.036 * k)
+  ctx.fill()
+  circlePath(ctx, x + 0.035 * k, topY + 0.235 * k, 0.036 * k)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(x - 0.068 * k, topY + 0.25 * k)
+  ctx.lineTo(x, topY + 0.315 * k)
+  ctx.lineTo(x + 0.068 * k, topY + 0.25 * k)
+  ctx.closePath()
+  ctx.fill()
+
+  // Seat.
+  ctx.fillStyle = '#e2a576'
+  ctx.strokeStyle = '#b97b53'
+  roundedPath(ctx, left, y - 0.44 * k, w, 0.14 * k, 0.05 * k)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
+  roundedPath(ctx, left + 0.06 * k, y - 0.42 * k, w - 0.12 * k, 0.045 * k, 0.022 * k)
+  ctx.fill()
+}
+
+function drawPlanter(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  // Foliage behind the rim.
+  ctx.fillStyle = '#65b884'
+  circlePath(ctx, x - 0.18 * k, y - 0.62 * k, 0.22 * k)
+  ctx.fill()
+  circlePath(ctx, x + 0.19 * k, y - 0.6 * k, 0.22 * k)
+  ctx.fill()
+  circlePath(ctx, x, y - 0.76 * k, 0.26 * k)
+  ctx.fill()
+  ctx.fillStyle = '#8bd49d'
+  circlePath(ctx, x - 0.1 * k, y - 0.78 * k, 0.17 * k)
+  ctx.fill()
+  circlePath(ctx, x + 0.14 * k, y - 0.66 * k, 0.15 * k)
+  ctx.fill()
+  ctx.fillStyle = '#b6e7bd'
+  circlePath(ctx, x - 0.02 * k, y - 0.88 * k, 0.1 * k)
+  ctx.fill()
+
+  // Little blossoms in the leaves.
+  const blossoms: Array<[number, number, string]> = [
+    [-0.16, -0.7, '#ffd76a'],
+    [0.08, -0.86, '#fff4ed'],
+    [0.22, -0.58, '#ffd0e5'],
+  ]
+  for (const [dx, dy, color] of blossoms) {
+    ctx.fillStyle = color
+    circlePath(ctx, x + dx * k, y + dy * k, 0.06 * k)
+    ctx.fill()
+  }
+
+  // Pot.
+  const pot = ctx.createLinearGradient(x - 0.28 * k, 0, x + 0.28 * k, 0)
+  pot.addColorStop(0, '#ffa6bf')
+  pot.addColorStop(0.6, '#f48eaa')
+  pot.addColorStop(1, '#e57b99')
+  ctx.fillStyle = pot
+  ctx.beginPath()
+  ctx.moveTo(x - 0.27 * k, y - 0.44 * k)
+  ctx.lineTo(x + 0.27 * k, y - 0.44 * k)
+  ctx.lineTo(x + 0.2 * k, y)
+  ctx.lineTo(x - 0.2 * k, y)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = '#d56b89'
+  ctx.lineWidth = Math.max(1, 0.026 * k)
+  ctx.lineJoin = 'round'
+  ctx.stroke()
+
+  // Rim.
+  ctx.fillStyle = '#ffb5ca'
+  roundedPath(ctx, x - 0.31 * k, y - 0.52 * k, 0.62 * k, 0.12 * k, 0.05 * k)
+  ctx.fill()
+  ctx.strokeStyle = '#d56b89'
+  ctx.stroke()
+
+  // Painted heart on the pot.
+  ctx.fillStyle = '#fff4ed'
+  circlePath(ctx, x - 0.045 * k, y - 0.27 * k, 0.05 * k)
+  ctx.fill()
+  circlePath(ctx, x + 0.045 * k, y - 0.27 * k, 0.05 * k)
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(x - 0.092 * k, y - 0.25 * k)
+  ctx.lineTo(x, y - 0.16 * k)
+  ctx.lineTo(x + 0.092 * k, y - 0.25 * k)
+  ctx.closePath()
+  ctx.fill()
+}
+
+// -------------------------------------------------------------- collectibles
+
+function drawCollectible(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  star: Collectible,
+  clock: number,
+): void {
+  const bob = Math.sin(clock * 4 + star.id * 1.7) * 0.05
+  const p = project(cam, star.lane, star.z, star.y + bob)
+  const k = p.k
+  if (k < 0.4) return
+
+  const r = 0.2 * k
+  const squash = 0.62 + 0.38 * Math.abs(Math.cos(clock * 2.6 + star.id * 0.7))
+  const tilt = Math.sin(clock * 1.9 + star.id) * 0.16
+
+  const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.2)
+  glow.addColorStop(0, 'rgba(255, 226, 122, 0.5)')
+  glow.addColorStop(1, 'rgba(255, 226, 122, 0)')
+  ctx.fillStyle = glow
+  circlePath(ctx, p.x, p.y, r * 2.2)
+  ctx.fill()
+
+  ctx.save()
+  ctx.translate(p.x, p.y)
+  ctx.scale(squash, 1)
+  ctx.rotate(tilt)
+  const fill = ctx.createLinearGradient(0, -r, 0, r)
+  fill.addColorStop(0, '#fff2a6')
+  fill.addColorStop(0.55, '#ffd24a')
+  fill.addColorStop(1, '#ffb52e')
+  starPath(ctx, 0, 0, r, r * 0.5)
+  ctx.fillStyle = fill
+  ctx.fill()
+  ctx.strokeStyle = '#e39a22'
+  ctx.lineWidth = Math.max(1, 0.032 * k)
+  ctx.lineJoin = 'round'
+  ctx.stroke()
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
+  circlePath(ctx, -r * 0.28, -r * 0.34, r * 0.13)
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawSpark(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  spark: Spark,
+  clock: number,
+): void {
+  if (spark.life <= 0) return
+  const p = project(cam, spark.x, spark.z, spark.y)
+  const alpha = clamp01(spark.life / spark.maxLife)
+  const r = spark.size * p.k * (0.7 + 0.5 * alpha)
+  if (r < 0.4) return
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = spark.color
+  starPath(ctx, p.x, p.y, r * 1.5, r * 0.5, 4, alpha * 2.2 + clock + spark.id)
+  ctx.fill()
+  ctx.restore()
+}
+
+// ------------------------------------------------------------------- player
+
+function drawPlayer(
+  ctx: CanvasRenderingContext2D,
+  cam: Camera,
+  state: EngineState,
+): void {
+  const player = state.player
+  const p = project(cam, player.visualX, 0)
+  const k = cam.laneSpread
+  const jump = Math.max(0, player.jumpY)
+  const grounded = !player.airborne
+  const phase = player.runPhase
+  const swinging = Math.sin(phase)
+  const over = state.mode === 'over'
+
+  // Ground shadow shrinks and fades while jumping.
+  const shadowScale = Math.max(0.55, 1 - jump * 0.32)
+  ctx.save()
+  ctx.globalAlpha = Math.max(0.25, 0.95 - jump * 0.45)
+  ctx.fillStyle = '#5b3b52'
+  ellipsePath(ctx, p.x, p.y + 0.02 * k, 0.32 * k * shadowScale, 0.09 * k * shadowScale)
+  ctx.fill()
+  ctx.restore()
+
+  const bounce = grounded ? Math.abs(swinging) * 0.028 * k : 0
+  const lean = grounded
+    ? Math.max(-0.3, Math.min(0.3, (player.lane - player.visualX) * 0.5))
+    : 0
+
+  ctx.save()
+  ctx.translate(p.x, p.y - jump * k - bounce)
+  ctx.rotate(lean)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  drawRunnerLegs(ctx, k, grounded, swinging)
+  drawRunnerBody(ctx, k)
+  drawRunnerArms(ctx, k, grounded, swinging)
+  drawRunnerHead(ctx, k, { grounded, over })
+
+  ctx.restore()
+}
+
+function drawRunnerLegs(
+  ctx: CanvasRenderingContext2D,
+  s: number,
+  grounded: boolean,
+  swinging: number,
+): void {
+  const drawLeg = (side: -1 | 1) => {
+    const hipX = side * 0.1 * s
+    const lift = grounded ? Math.max(0, side * swinging) * 0.11 * s : 0
+    const footX = grounded
+      ? hipX + side * 0.02 * s + swinging * side * 0.045 * s
+      : side * 0.19 * s
+    const footY = grounded ? -0.075 * s - lift : -0.21 * s
+
+    ctx.strokeStyle = '#f7c6a3'
+    ctx.lineWidth = 0.105 * s
+    ctx.beginPath()
+    ctx.moveTo(hipX, -0.34 * s)
+    ctx.lineTo(footX, footY)
+    ctx.stroke()
+
+    ctx.fillStyle = '#fff8f1'
+    roundedPath(ctx, footX - 0.095 * s, footY - 0.05 * s, 0.19 * s, 0.115 * s, 0.055 * s)
+    ctx.fill()
+    ctx.fillStyle = '#f48eaa'
+    roundedPath(ctx, footX - 0.095 * s, footY + 0.012 * s, 0.19 * s, 0.052 * s, 0.026 * s)
+    ctx.fill()
+  }
+  drawLeg(-1)
+  drawLeg(1)
+}
+
+function drawRunnerBody(ctx: CanvasRenderingContext2D, s: number): void {
+  // Shorts.
+  ctx.fillStyle = '#8f7fe6'
+  roundedPath(ctx, -0.2 * s, -0.44 * s, 0.4 * s, 0.17 * s, 0.075 * s)
+  ctx.fill()
+
+  // Shirt.
+  const shirt = ctx.createLinearGradient(0, -0.82 * s, 0, -0.36 * s)
+  shirt.addColorStop(0, '#f9a3bc')
+  shirt.addColorStop(1, '#ef7f9d')
+  roundedPath(ctx, -0.215 * s, -0.83 * s, 0.43 * s, 0.46 * s, 0.15 * s)
+  ctx.fillStyle = shirt
+  ctx.fill()
+
+  // Little collar.
+  ctx.fillStyle = '#fff4ed'
+  roundedPath(ctx, -0.085 * s, -0.835 * s, 0.17 * s, 0.07 * s, 0.035 * s)
+  ctx.fill()
+
+  // Star emblem on the chest.
+  ctx.fillStyle = '#fff4ed'
+  starPath(ctx, 0, -0.585 * s, 0.082 * s, 0.04 * s)
+  ctx.fill()
+}
+
+function drawRunnerArms(
+  ctx: CanvasRenderingContext2D,
+  s: number,
+  grounded: boolean,
+  swinging: number,
+): void {
+  const drawArm = (side: -1 | 1) => {
+    const shoulderX = side * 0.185 * s
+    const shoulderY = -0.73 * s
+    const handX = grounded
+      ? side * (0.31 + 0.025 * Math.abs(swinging)) * s
+      : side * 0.38 * s
+    const handY = grounded
+      ? (-0.47 - side * swinging * 0.1) * s
+      : -0.94 * s
+
+    ctx.strokeStyle = '#f7c6a3'
+    ctx.lineWidth = 0.085 * s
+    ctx.beginPath()
+    ctx.moveTo(shoulderX, shoulderY)
+    ctx.lineTo(handX, handY)
+    ctx.stroke()
+
+    // Hand.
+    ctx.fillStyle = '#ffd8bf'
+    circlePath(ctx, handX, handY, 0.058 * s)
+    ctx.fill()
+
+    // Sleeve cap.
+    ctx.fillStyle = '#f48eaa'
+    circlePath(ctx, shoulderX, shoulderY + 0.01 * s, 0.088 * s)
+    ctx.fill()
+  }
+  drawArm(-1)
+  drawArm(1)
+}
+
+function drawRunnerHead(
+  ctx: CanvasRenderingContext2D,
+  s: number,
+  pose: { grounded: boolean; over: boolean },
+): void {
+  const headY = -1.05 * s
+  const hairColor = '#6b4130'
+
+  // Ears.
+  ctx.fillStyle = '#f7c6a3'
+  circlePath(ctx, -0.232 * s, headY + 0.02 * s, 0.058 * s)
+  ctx.fill()
+  circlePath(ctx, 0.232 * s, headY + 0.02 * s, 0.058 * s)
+  ctx.fill()
+
+  // Hair base.
+  ctx.fillStyle = hairColor
+  circlePath(ctx, 0, headY - 0.05 * s, 0.272 * s)
+  ctx.fill()
+
+  // Buns and ties.
+  for (const side of [-1, 1] as const) {
+    ctx.fillStyle = hairColor
+    circlePath(ctx, side * 0.24 * s, headY - 0.24 * s, 0.118 * s)
+    ctx.fill()
+    ctx.fillStyle = '#85543f'
+    circlePath(ctx, side * 0.22 * s, headY - 0.27 * s, 0.045 * s)
+    ctx.fill()
+    ctx.fillStyle = '#ff9ab5'
+    circlePath(ctx, side * 0.2 * s, headY - 0.16 * s, 0.042 * s)
+    ctx.fill()
+  }
+
+  // Face.
+  ctx.fillStyle = '#ffd8bf'
+  circlePath(ctx, 0, headY, 0.235 * s)
+  ctx.fill()
+
+  // Side-swept fringe.
+  ctx.fillStyle = hairColor
+  ellipsePath(ctx, 0.075 * s, headY - 0.15 * s, 0.17 * s, 0.078 * s, 0.32)
+  ctx.fill()
+  ellipsePath(ctx, -0.15 * s, headY - 0.12 * s, 0.095 * s, 0.065 * s, -0.5)
+  ctx.fill()
+
+  // Blush.
+  ctx.fillStyle = 'rgba(255, 143, 170, 0.55)'
+  circlePath(ctx, -0.152 * s, headY + 0.085 * s, 0.048 * s)
+  ctx.fill()
+  circlePath(ctx, 0.152 * s, headY + 0.085 * s, 0.048 * s)
+  ctx.fill()
+
+  if (pose.over) {
+    // Dizzy eyes and an "o" mouth after a bump.
+    ctx.strokeStyle = '#4a2c3f'
+    ctx.lineWidth = 0.032 * s
+    for (const side of [-1, 1] as const) {
+      const ex = side * 0.085 * s
+      const ey = headY + 0.03 * s
+      const r = 0.04 * s
+      ctx.beginPath()
+      ctx.moveTo(ex - r, ey - r)
+      ctx.lineTo(ex + r, ey + r)
+      ctx.moveTo(ex + r, ey - r)
+      ctx.lineTo(ex - r, ey + r)
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#b04661'
+    ellipsePath(ctx, 0, headY + 0.115 * s, 0.042 * s, 0.055 * s)
+    ctx.fill()
+    return
+  }
+
+  // Eyes.
+  ctx.fillStyle = '#4a2c3f'
+  ellipsePath(ctx, -0.085 * s, headY + 0.03 * s, 0.034 * s, 0.046 * s)
+  ctx.fill()
+  ellipsePath(ctx, 0.085 * s, headY + 0.03 * s, 0.034 * s, 0.046 * s)
+  ctx.fill()
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
+  circlePath(ctx, -0.097 * s, headY + 0.014 * s, 0.013 * s)
+  ctx.fill()
+  circlePath(ctx, 0.073 * s, headY + 0.014 * s, 0.013 * s)
+  ctx.fill()
+
+  // Mouth: open "o" while jumping, cheerful smile while running.
+  if (!pose.grounded) {
+    ctx.fillStyle = '#b04661'
+    ellipsePath(ctx, 0, headY + 0.105 * s, 0.045 * s, 0.055 * s)
+    ctx.fill()
+  } else {
+    ctx.strokeStyle = '#b04661'
+    ctx.lineWidth = 0.03 * s
+    ctx.lineCap = 'round'
+    ctx.beginPath()
+    ctx.arc(0, headY + 0.085 * s, 0.065 * s, Math.PI * 0.16, Math.PI * 0.84)
+    ctx.stroke()
+  }
+}

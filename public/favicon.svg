@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfe6ff"/>
+      <stop offset=".55" stop-color="#ffe1ee"/>
+      <stop offset="1" stop-color="#ffd0e5"/>
+    </linearGradient>
+    <linearGradient id="starFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3ad"/>
+      <stop offset="1" stop-color="#ffb52e"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#sky)"/>
+  <path d="M32 39 L55 64 H9 Z" fill="#f2b3cf"/>
+  <path d="M32 42 L50 64 H14 Z" fill="#fff7ef"/>
+  <path d="M32.0 11.0 L36.6 21.7 L48.2 22.7 L39.4 30.4 L42.0 41.8 L32.0 35.8 L22.0 41.8 L24.6 30.4 L15.8 22.7 L27.4 21.7 Z" fill="url(#starFill)" stroke="#e39a22" stroke-width="2" stroke-linejoin="round"/>
+  <ellipse cx="27.5" cy="21.5" rx="2.6" ry="1.7" fill="#ffffff" opacity=".82" transform="rotate(-28 27.5 21.5)"/>
+</svg>
