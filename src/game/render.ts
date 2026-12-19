@@ -6,6 +6,7 @@ import type {
   DecorItem,
   EngineState,
   Obstacle,
+  PlayerState,
   Spark,
 } from './types'
 
@@ -1477,6 +1478,138 @@ function drawSpark(
   ctx.restore()
 }
 
+/** Draws active power-up icons with timers above the player's head. */
+function drawPowerUpIndicators(ctx: CanvasRenderingContext2D, k: number, player: PlayerState): void {
+  const activePowers: Array<{ key: keyof PlayerState; label: string; time: number; color: string; icon: string }> = []
+
+  if (player.shield) activePowers.push({ key: 'shield', label: 'Escudo', time: 999, color: '#42b992', icon: 'shield' })
+  if (player.magnetTime > 0) activePowers.push({ key: 'magnetTime', label: 'Imán', time: player.magnetTime, color: '#f48eaa', icon: 'magnet' })
+  if (player.doubleStarsTime > 0) activePowers.push({ key: 'doubleStarsTime', label: 'x2', time: player.doubleStarsTime, color: '#e67e22', icon: 'doubleStars' })
+  if (player.slowMoTime > 0) activePowers.push({ key: 'slowMoTime', label: 'Lento', time: player.slowMoTime, color: '#3498db', icon: 'slowMo' })
+  if (player.ghostTime > 0) activePowers.push({ key: 'ghostTime', label: 'Fantasma', time: player.ghostTime, color: '#9b59b6', icon: 'ghost' })
+  if (player.wingTime > 0) activePowers.push({ key: 'wingTime', label: 'Alas', time: player.wingTime, color: '#1abc9c', icon: 'wing' })
+
+  if (activePowers.length === 0) return
+
+  const startX = -((activePowers.length - 1) * 0.45 * k) / 2
+  const baseY = -1.45 * k
+
+  activePowers.forEach((power, index) => {
+    const x = startX + index * 0.45 * k
+    const y = baseY
+
+    // Background bubble
+    const bubbleR = 0.22 * k
+    ctx.fillStyle = 'rgba(255, 244, 237, 0.95)'
+    ctx.strokeStyle = power.color
+    ctx.lineWidth = Math.max(1, 0.025 * k)
+    circlePath(ctx, x, y, bubbleR)
+    ctx.fill()
+    ctx.stroke()
+
+    // Icon
+    ctx.fillStyle = power.color
+    ctx.strokeStyle = power.color
+    ctx.lineWidth = 0.08 * k
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    ctx.save()
+    ctx.translate(x, y - 0.02 * k)
+    ctx.scale(0.18 * k, 0.18 * k)
+
+    switch (power.icon) {
+      case 'shield': {
+        ctx.moveTo(0, -0.63)
+        ctx.lineTo(0.54, -0.4)
+        ctx.quadraticCurveTo(0.58, 0.36, 0, 0.65)
+        ctx.quadraticCurveTo(-0.58, 0.36, -0.54, -0.4)
+        ctx.closePath()
+        ctx.fill()
+        break
+      }
+      case 'magnet': {
+        ctx.moveTo(-0.42, -0.48)
+        ctx.lineTo(-0.42, 0.1)
+        ctx.arc(0, 0.1, 0.42, Math.PI, 0, true)
+        ctx.lineTo(0.42, -0.48)
+        ctx.stroke()
+        break
+      }
+      case 'doubleStars': {
+        for (const offset of [-0.25, 0.25]) {
+          ctx.save()
+          ctx.translate(offset, 0)
+          ctx.scale(0.7, 0.7)
+          starPath(ctx, 0, 0, 0.7, 0.35)
+          ctx.fill()
+          ctx.restore()
+        }
+        break
+      }
+      case 'slowMo': {
+        circlePath(ctx, 0, 0, 0.55)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(0, -0.35)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        ctx.lineTo(0.25, 0)
+        ctx.stroke()
+        circlePath(ctx, 0, 0, 0.05)
+        ctx.fill()
+        break
+      }
+      case 'ghost': {
+        ctx.beginPath()
+        ctx.moveTo(-0.35, 0.2)
+        ctx.lineTo(-0.35, -0.3)
+        ctx.quadraticCurveTo(-0.35, -0.5, 0, -0.5)
+        ctx.quadraticCurveTo(0.35, -0.5, 0.35, -0.3)
+        ctx.lineTo(0.35, 0.2)
+        for (let i = 0; i < 3; i++) {
+          const wx = -0.35 + i * 0.35
+          ctx.quadraticCurveTo(wx + 0.175, 0.4, wx + 0.35, 0.2)
+        }
+        ctx.closePath()
+        ctx.fill()
+        break
+      }
+      case 'wing': {
+        for (const side of [-1, 1] as const) {
+          ctx.beginPath()
+          ctx.moveTo(0, -0.1)
+          ctx.quadraticCurveTo(side * 0.2, -0.4, side * 0.6, -0.1)
+          ctx.quadraticCurveTo(side * 0.4, 0.1, side * 0.1, 0.2)
+          ctx.quadraticCurveTo(side * 0.05, 0, 0, -0.1)
+          ctx.closePath()
+          ctx.fill()
+        }
+        break
+      }
+    }
+    ctx.restore()
+
+    // Timer text
+    if (power.time < 999) {
+      const seconds = Math.ceil(power.time)
+      ctx.fillStyle = power.color
+      ctx.font = `bold ${Math.max(9, 0.13 * k)}px ui-rounded`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(`${seconds}s`, x, y + 0.28 * k)
+    } else {
+      // Infinity symbol for shield
+      ctx.fillStyle = power.color
+      ctx.font = `bold ${Math.max(9, 0.13 * k)}px ui-rounded`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('∞', x, y + 0.28 * k)
+    }
+  })
+}
+
 // ------------------------------------------------------------------- player
 
 function drawPlayer(
@@ -1528,6 +1661,9 @@ function drawPlayer(
   drawRunnerBody(ctx, k, avatar)
   drawRunnerArms(ctx, k, grounded, swinging, avatar === 'girl' ? '#f48eaa' : '#5197cc')
   drawRunnerHead(ctx, k, { grounded, over }, avatar)
+  if (state.mode === 'run') {
+    drawPowerUpIndicators(ctx, k, player)
+  }
   if (state.mode === 'run') {
     // From behind, the satchel and hair read clearly against the approaching traffic.
     ctx.fillStyle = '#6b4130'

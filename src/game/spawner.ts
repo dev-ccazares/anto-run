@@ -99,17 +99,17 @@ export function generateRow(
   const d = Math.min(1, Math.max(0, difficulty))
   const roll = rng()
   const starRowChance = 0.1
-  const powerUpRowChance = 0.08
+  const powerUpRowChance = 0.04
   const aggroBusChance = 0.05 + 0.08 * d
   const doubleChance = 0.2 + 0.22 * d
 
-  // Power-up row: random power in free lane
+  // Power-up row: SINGLE power-up star in free lane (not multiple)
   if (roll < powerUpRowChance) {
     const lane = pick(rng, LANES)
     const power = pick(rng, POWER_KINDS)
     return {
       obstacles: [],
-      stars: starLine(lane, spawnZ + 1.1, 3 + Math.floor(rng() * 2)).map(s => ({ ...s, power })),
+      stars: [{ lane, z: spawnZ + 1.5, y: GAME.groundStarHeight, power }],
     }
   }
 
