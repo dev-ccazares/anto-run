@@ -1,7 +1,7 @@
 {
   "name": "anto-run",
   "private": true,
-  "version": "1.2.3",
+  "version": "1.2.4",
   "type": "module",
   "overrides": {
     "workbox-build@7.4.1": {

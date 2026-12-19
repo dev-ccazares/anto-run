@@ -34,6 +34,7 @@ class GameAudio {
   private musicDesired = false
   private music: AudioBufferSourceNode | null = null
   private melody: AudioBuffer | null = null
+  private testTonePlayed = false
 
   private ensureContext(): AudioContext | null {
     if (this.ctx) return this.ctx
@@ -66,6 +67,8 @@ class GameAudio {
 
   /** Force create context and unlock - call on any user interaction */
   forceUnlock(): void {
+    // Already fully unlocked and running - no-op
+    if (this.unlocked && this.ctx?.state === 'running') return
     const ctx = this.ensureContext()
     if (!ctx) return
     this.unlocked = true
@@ -75,12 +78,15 @@ class GameAudio {
   private resumeAndPlay(ctx: AudioContext): void {
     const doPlay = () => {
       if (this.musicDesired) this.playLoop()
-      this.playTestTone()
+      // Only play test tone ONCE ever
+      if (!this.testTonePlayed) {
+        this.testTonePlayed = true
+        this.playTestTone()
+      }
     }
 
     if (ctx.state === 'suspended') {
       ctx.resume().then(doPlay).catch(() => {
-        // Try again after a short delay
         setTimeout(doPlay, 100)
       })
     } else {
